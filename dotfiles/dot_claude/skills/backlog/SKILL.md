@@ -8,10 +8,11 @@ The backlog is a private, user-level GitHub Projects board that sits above
 every repo. Items are draft items by default, so nothing needs a repo to live
 in. This skill reads it and adds to it.
 
-Three scripts know the project and its fields: `backlog-list` reads,
-`backlog-add` creates a topic and resolves field names to ids, and
-`backlog-subtask` adds or ticks a sub-task inside a topic. Do not call
-`gh project item-create` directly.
+Four scripts know the project and its fields: `backlog-list` reads,
+`backlog-add` creates a topic and resolves field names to ids,
+`backlog-subtask` adds or ticks a sub-task inside a topic, and `backlog-set`
+changes an existing topic's fields. Do not call `gh project item-create` or
+`gh project item-edit` directly.
 
 ```
 backlog-add [-s status] [-p priority] [-k kind] [-a area] [-b body|-] [-u url] [title]
@@ -78,6 +79,19 @@ lists the candidates and changes nothing, so retry with a longer fragment
 rather than guessing. Use `-x` when he says a sub-task is done ("I sent the
 questions to the AgentMinder team"). When every sub-task of a topic is ticked,
 say so — moving the topic to Done is his call.
+
+## Changing a topic's fields
+
+To reprioritize, move a topic between statuses, or fix its kind or area:
+
+```
+backlog-set [-s status] [-p priority] [-k kind] [-a area] <topic>
+```
+
+`<topic>` matches the same way as for `backlog-subtask`. Option names are
+checked before anything is sent, so a typo changes nothing. Use it when he
+says what a topic's priority or status should be ("make X high", "move Y to
+Next", "I'm done with Z"); do not reprioritize on your own judgment.
 
 Rewording or deleting a sub-task has no flag: write the whole body back with
 `gh api graphql` and `updateProjectV2DraftIssue(input: {draftIssueId, body})`,
