@@ -104,13 +104,14 @@
 .claude/commands/post-brief.md
 {{/*
   Backlog: the backlog skill and the backlog-add / backlog-list /
-  backlog-subtask scripts it funnels through. Same rule again — a skill is only any use where Claude Code runs.
+  backlog-subtask / backlog-set scripts it funnels through. Same rule again — a skill is only any use where Claude Code runs.
   The whole skills directory is ignored, not just backlog/, so a restricted
   client does not grow an empty ~/.claude/skills.
 */}}
 .local/bin/backlog-add
 .local/bin/backlog-list
 .local/bin/backlog-subtask
+.local/bin/backlog-set
 .claude/skills
 .claude/skills/**
 {{/*

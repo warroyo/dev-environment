@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Change the fields of an existing backlog topic (server only): status,
+# priority, kind, area. backlog-add sets these only at creation; this is the
+# edit path, so triage never needs a hand-written GraphQL mutation.
+#
+# Usage: backlog-set [-s status] [-p priority] [-k kind] [-a area] <topic>
+#
+#   -s  Status    Inbox, Next, In Progress, Done
+#   -p  Priority  High, Medium, Low
+#   -k  Kind      Tech, Idea, Chore, Personal
+#   -a  Area      free text: a repo or topic name
+#   <topic>       part of the topic's title (case-insensitive), or its DI_… id.
+#                 Must match exactly one item; Done topics are searched too.
+#
+# Option names are resolved against the project on every run, like
+# backlog-add. Refuses an ambiguous topic and lists the candidates.
+set -euo pipefail
+
+OWNER="${BACKLOG_OWNER:-@me}"
+PROJECT="${BACKLOG_PROJECT:-3}"
+
+usage() {
+  sed -n '6,13p' "$0" | sed 's/^# \{0,1\}//' >&2
+  exit 2
+}
+
+status="" priority="" kind="" area="" area_set=0
+while getopts "s:p:k:a:h" opt; do
+  case "$opt" in
+    s) status="$OPTARG" ;;
+    p) priority="$OPTARG" ;;
+    k) kind="$OPTARG" ;;
+    a) area="$OPTARG" area_set=1 ;;
+    *) usage ;;
+  esac
+done
+shift $((OPTIND - 1))
+topic="$*"
+[ -n "${topic//[[:space:]]/}" ] || usage
+if [ -z "$status$priority$kind" ] && [ "$area_set" -eq 0 ]; then
+  echo "backlog-set: nothing to change; pass at least one of -s -p -k -a" >&2
+  usage
+fi
+
+# Same topic lookup as backlog-subtask. Match on the draft id or the title;
+# items that are issues or PRs have no DI_ id but match by title just the same.
+matches="$(backlog-list -A -j | jq -c --arg t "$topic" '
+  select((.content_id == $t) or (.title | ascii_downcase | contains($t | ascii_downcase)))')"
+count="$(grep -c . <<<"$matches" || true)"
+if [ "$count" -eq 0 ]; then
+  echo "backlog-set: no topic matching \"${topic}\"" >&2
+  exit 1
+elif [ "$count" -gt 1 ]; then
+  echo "backlog-set: \"${topic}\" matches ${count} topics, be more specific:" >&2
+  jq -r '"  \(.title)  \(.content_id)"' <<<"$matches" >&2
+  exit 1
+fi
+title="$(jq -r .title <<<"$matches")"
+item_id="$(jq -r .id <<<"$matches")"
+
+if [ "$OWNER" = "@me" ]; then
+  root='viewer'
+else
+  root="user(login: \"$OWNER\")"
+fi
+
+# shellcheck disable=SC2016  # GraphQL variables, not shell
+project="$(gh api graphql -F number="$PROJECT" -f query='
+query($number: Int!) {
+  owner: '"$root"' {
+    projectV2(number: $number) {
+      id
+      fields(first: 50) {
+        nodes {
+          ... on ProjectV2FieldCommon { id name }
+          ... on ProjectV2SingleSelectField { options { id name } }
+        }
+      }
+    }
+  }
+}')"
+project_id="$(jq -r '.data.owner.projectV2.id // empty' <<<"$project")"
+if [ -z "$project_id" ]; then
+  echo "backlog-set: project ${PROJECT} not found for ${OWNER}" >&2
+  exit 1
+fi
+
+fields="$(jq -r '
+  .data.owner.projectV2.fields.nodes[] | . as $f
+  | if .options then (.options[] | [$f.name, $f.id, .name, .id])
+    else [$f.name, $f.id, "", ""] end
+  | @tsv' <<<"$project")"
+field_id() {
+  awk -F'\t' -v f="$1" 'tolower($1) == tolower(f) { print $2; exit }' <<<"$fields"
+}
+option_id() {
+  awk -F'\t' -v f="$1" -v o="$2" \
+    'tolower($1) == tolower(f) && tolower($3) == tolower(o) { print $4; exit }' <<<"$fields"
+}
+
+set_field() { # <alias> <field-id> <value-literal>
+  printf '%s: updateProjectV2ItemFieldValue(input: {projectId: $project, itemId: $item, fieldId: "%s", value: %s}) { clientMutationId }\n' "$1" "$2" "$3"
+}
+
+# Resolve every option before sending anything, so a typo changes nothing.
+mutations="" summary="" i=0
+for pair in "Status=$status" "Priority=$priority" "Kind=$kind"; do
+  name="${pair%%=*}" value="${pair#*=}"
+  [ -n "$value" ] || continue
+  fid="$(field_id "$name")"
+  oid="$(option_id "$name" "$value")"
+  if [ -z "$fid" ] || [ -z "$oid" ]; then
+    valid="$(awk -F'\t' -v f="$name" 'tolower($1) == tolower(f) && $3 != "" { print $3 }' <<<"$fields" | paste -sd, - | sed 's/,/, /g')"
+    echo "backlog-set: no ${name} option \"${value}\" (have: ${valid:-none — field missing})" >&2
+    exit 1
+  fi
+  mutations+="$(set_field "f$i" "$fid" "{singleSelectOptionId: \"${oid}\"}")"$'\n'
+  summary+="${summary:+, }${name}=${value}"
+  i=$((i + 1))
+done
+
+area_args=() area_decl=""
+if [ "$area_set" -eq 1 ]; then
+  area_fid="$(field_id Area)"
+  if [ -z "$area_fid" ]; then
+    echo "backlog-set: project has no Area field" >&2
+    exit 1
+  fi
+  # Declared only when used: GraphQL rejects a declared but unused variable.
+  mutations+="$(set_field area "$area_fid" '{text: $area}')"$'\n'
+  area_args=(-f area="$area")
+  area_decl=', $area: String'
+  summary+="${summary:+, }Area=${area}"
+fi
+
+# shellcheck disable=SC2016
+gh api graphql --silent -f project="$project_id" -f item="$item_id" "${area_args[@]}" \
+  -f query='mutation($project: ID!, $item: ID!'"$area_decl"') {'"$mutations"'}'
+
+printf 'set: %s [%s]\n' "$title" "$summary"

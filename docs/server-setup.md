@@ -838,7 +838,7 @@ An item is a topic, not a task: the individual things to do sit inside it as
 a markdown checklist in the body. Small housekeeping (lab teardown, commit
 reminders) stays off the board.
 
-Four chezmoi-managed, server-only files, same shape as the dev log:
+Five chezmoi-managed, server-only files, same shape as the dev log:
 
 - [`backlog-add`](../dotfiles/dot_local/bin/executable_backlog-add) creates an
   item and sets its `Status`, `Priority`, `Kind` and `Area` fields.
@@ -846,8 +846,10 @@ Four chezmoi-managed, server-only files, same shape as the dev log:
   the board in one GraphQL query, filtered by field or text.
 - [`backlog-subtask`](../dotfiles/dot_local/bin/executable_backlog-subtask)
   appends a sub-task to a topic's checklist, or ticks one off.
+- [`backlog-set`](../dotfiles/dot_local/bin/executable_backlog-set) changes
+  an existing item's `Status`, `Priority`, `Kind` or `Area`.
 - The [`backlog`](../dotfiles/dot_claude/skills/backlog/SKILL.md) skill drives
-  all three: "add that to the backlog" becomes a topic or a new line in an existing
+  all four: "add that to the backlog" becomes a topic or a new line in an existing
   topic's checklist, and "what's next" or "what's open for this repo" becomes
   a read.
 

@@ -625,11 +625,11 @@ done
 # approval that bootstrap cannot do, and nothing else on the box depends on it.
 backlog_ok=1
 [ -f "$HOME/.claude/skills/backlog/SKILL.md" ] || backlog_ok=0
-for bin in backlog-add backlog-list backlog-subtask; do
+for bin in backlog-add backlog-list backlog-subtask backlog-set; do
   [ -x "$HOME/.local/bin/${bin}" ] || backlog_ok=0
 done
 if [ "$backlog_ok" -eq 1 ]; then
-  ok "backlog skill + backlog-add/-list/-subtask applied"
+  ok "backlog skill + backlog-add/-list/-subtask/-set applied"
 else
   bad "backlog skill or one of its scripts MISSING — run 'chezmoi apply'"
 fi
