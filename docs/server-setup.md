@@ -747,6 +747,7 @@ and cannot drift. `.tools/` is a dot-folder so Obsidian ignores it.
 | `.tools/bin/dev-log-entry` | the shared writer it pipes to | `~/.local/bin/dev-log-entry` |
 | `.tools/skills/second-brain/` | the skill for `topics/`, `notes/`, `inbox/` | `~/.claude/skills/second-brain` |
 | `.tools/bin/vault-note` | its writer and linter | `~/.local/bin/vault-note` |
+| `.tools/skills/rca/` | the `/rca` skill — root cause analyses in `rcas/`, written through `vault-note` | `~/.claude/skills/rca` |
 
 What this repo does is make them available. `server-bootstrap.sh` clones the
 vault and then calls `link_vault_tooling` (`provision/lib/repos.sh`), which
