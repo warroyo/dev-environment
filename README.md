@@ -32,6 +32,7 @@ picture, then follow the setup doc for whichever machine you're on.
 | Local AI on the server (LiteLLM, Hermes) | part of `server-bootstrap.sh`, or `provision/local-ai-setup.sh` alone | [`docs/local-ai.md`](docs/local-ai.md) |
 | Content curator on the server | part of `server-bootstrap.sh`, or `provision/content-curator-setup.sh` alone | [`docs/content-curator.md`](docs/content-curator.md) |
 | Spanish tutor on the server | part of `server-bootstrap.sh`, or `provision/spanish-tutor-setup.sh` alone | [`docs/spanish-tutor.md`](docs/spanish-tutor.md) |
+| Second-brain site on the server | part of `server-bootstrap.sh`, or `provision/second-brain-site-setup.sh` alone | [`docs/second-brain-site.md`](docs/second-brain-site.md) |
 | Lab metrics (Grafana Cloud) | `provision/metrics-setup.sh` on the server, `ansible/play inference --tags metrics` for targets | [`docs/lab-metrics.md`](docs/lab-metrics.md) |
 
 ```sh
@@ -125,5 +126,7 @@ not source paths — verify with `chezmoi ignored`.
   the server
 - [`docs/spanish-tutor.md`](docs/spanish-tutor.md) — the Spanish tutor web app:
   build from a pinned ref, `tailscale serve` on the tailnet, nightly backup
+- [`docs/second-brain-site.md`](docs/second-brain-site.md) — the vault as a
+  read-only Quartz site on the tailnet, synced from GitHub
 - [`docs/client-personal-setup.md`](docs/client-personal-setup.md)
 - [`docs/client-work-setup.md`](docs/client-work-setup.md)
