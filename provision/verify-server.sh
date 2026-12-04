@@ -549,7 +549,7 @@ fi
 # would silently keep running after the vault's version moved on.
 VAULT_TOOLS="$HOME/second-brain/.tools"
 vault_tooling_ok=1
-for skill in log-session second-brain; do
+for skill in log-session second-brain rca; do
   link="$HOME/.claude/skills/${skill}"
   if [ -L "$link" ] && [ "$(readlink -f "$link")" = "$(readlink -f "$VAULT_TOOLS/skills/${skill}")" ] \
      && [ -f "$link/SKILL.md" ]; then

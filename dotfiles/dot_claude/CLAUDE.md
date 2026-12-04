@@ -24,3 +24,13 @@ Writing the entry is manual — the `/log-session` command — not automatic.
 Proactively *suggest* running it when something clearly log-worthy just
 happened or we're at a natural stopping point, but don't run it yourself
 unasked and don't nag if nothing noteworthy has come up.
+
+# Root cause analyses
+
+When you diagnose and fix a real failure — something broke, you investigated,
+found the cause and fixed it — the reasoning is worth more than the fix. The
+`/rca` skill writes it up in `~/second-brain/rcas/`: the symptom, each
+hypothesis and the check that tested it, the root cause, the fix and how it
+was verified. After such a fix, suggest `/rca` in one line. Don't run it
+unasked, and don't suggest it for a trivial cause such as a typo or a missing
+flag; that belongs in the dev log's Pitfall section.

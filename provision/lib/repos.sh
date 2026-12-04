@@ -201,6 +201,7 @@ link_bin() {
 #
 #   .tools/skills/log-session    /log-session — writes a dev-log entry
 #   .tools/skills/second-brain   notes in topics/, notes/ and inbox/
+#   .tools/skills/rca            /rca — writes a root cause analysis to rcas/
 #   .tools/bin/dev-log-entry     the writer behind the first
 #   .tools/bin/vault-note        the writer and linter behind the second
 #
@@ -210,7 +211,7 @@ link_bin() {
 # IS started inside the vault would otherwise load each skill twice, once as a
 # project skill and once through these links.
 #
-# SERVER ONLY, which is now the whole of the role gating for these four: the
+# SERVER ONLY, which is now the whole of the role gating for these five: the
 # vault is cloned on the Macs too, files and all, but nothing links them there,
 # and there is no Claude Code there to run them.
 #
@@ -222,6 +223,7 @@ link_vault_tooling() {
   local tools="$HOME/second-brain/.tools"
   link_skill "$tools/skills/log-session"  log-session
   link_skill "$tools/skills/second-brain" second-brain
+  link_skill "$tools/skills/rca"          rca
   link_bin   "$tools/bin/dev-log-entry"   dev-log-entry
   link_bin   "$tools/bin/vault-note"      vault-note
 }
