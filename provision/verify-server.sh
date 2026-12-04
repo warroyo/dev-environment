@@ -515,6 +515,48 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+section "Second-brain site (docs/second-brain-site.md)"
+# Optional: not installed is a warning.
+if ! systemctl cat second-brain-site.service >/dev/null 2>&1; then
+  warn "second-brain-site.service not installed — run provision/second-brain-site-setup.sh"
+else
+  systemctl is-enabled --quiet second-brain-site.service 2>/dev/null \
+    && ok "second-brain-site.service enabled (starts on boot)" \
+    || bad "second-brain-site.service NOT enabled — re-run provision/second-brain-site-setup.sh"
+  systemctl is-active --quiet second-brain-site.service \
+    && ok "second-brain-site.service active" \
+    || bad "second-brain-site.service not active — check: journalctl -u second-brain-site -n 30"
+  if curl -fsS -m 5 -o /dev/null http://127.0.0.1:8098/ 2>/dev/null; then
+    ok "site answers on 127.0.0.1:8098"
+  else
+    bad "site does not answer on 127.0.0.1:8098"
+  fi
+  # The vault holds client-lab notes: the site must never be on the LAN or public.
+  if ss -ltnH 2>/dev/null | awk '{print $4}' | grep -qE '^(0\.0\.0\.0|\[::\]|\*):8098$'; then
+    bad "port 8098 listens on every interface — it must be 127.0.0.1 only"
+  else
+    ok "port 8098 is loopback only"
+  fi
+  ts_serve="$(tailscale serve status --json 2>/dev/null || true)"
+  if [ "$(printf '%s' "$ts_serve" | jq -r '[(.Web // {}) | to_entries[] | select(.key | endswith(":443")) | .value.Handlers["/"].Proxy] | first // ""' 2>/dev/null)" = "http://127.0.0.1:8098" ]; then
+    ok "tailscale serve publishes 127.0.0.1:8098 on :443"
+  else
+    bad "no tailscale serve entry for :443 -> http://127.0.0.1:8098 — re-run provision/second-brain-site-setup.sh"
+  fi
+  if [ "$(printf '%s' "$ts_serve" | jq -r '[(.AllowFunnel // {}) | to_entries[] | select(.value == true)] | length' 2>/dev/null)" = "0" ]; then
+    ok "no Tailscale Funnel is enabled"
+  else
+    bad "a Tailscale Funnel is enabled — the site has no login of its own; turn it off: tailscale funnel reset"
+  fi
+  last_sync="$(docker compose -p second-brain-site logs --no-log-prefix sync 2>/dev/null | grep -E '^(now at|fetch failed|clone failed)' | tail -1)"
+  case "$last_sync" in
+    "now at"*) ok "sync: ${last_sync}" ;;
+    "") ok "sync: up to date since start" ;;
+    *) bad "sync: ${last_sync} — check: docker compose -p second-brain-site logs sync" ;;
+  esac
+fi
+
+# ---------------------------------------------------------------------------
 section "Blog writing flow (dev-log -> post)"
 # The clones are provisioned by lib/repos.sh, which warns rather than aborts
 # when GitHub credentials are missing — so a missing repo here is the expected

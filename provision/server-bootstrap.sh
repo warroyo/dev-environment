@@ -1185,6 +1185,12 @@ install_content_curator || true
 source "${SCRIPT_DIR}/lib/spanish-tutor.sh"
 log "Installing the Spanish tutor"
 install_spanish_tutor || true
+# Public images only; needs `gh auth login` the first time to register its
+# read-only deploy key. See docs/second-brain-site.md.
+# shellcheck source=lib/second-brain-site.sh
+source "${SCRIPT_DIR}/lib/second-brain-site.sh"
+log "Installing the second-brain site"
+install_second_brain_site || true
 
 # ---------------------------------------------------------------------------
 log "Writing claude-telegram-bot systemd service"
