@@ -41,9 +41,6 @@
                                  Server only, where those sessions live.
     herdr-main-workspace         starts `claude` in the claude-main herdr pane,
                                  over the socket API. Server only, same rule.
-    claude-telegram-bot          long-polls Telegram and calls claude-open.
-                                 Server only — it is the phone entry point to
-                                 the machine that actually runs the CLI.
 
   Enforcement of the never-install rule lives where an install would actually
   happen: no CLI install step in client-work-bootstrap.sh (which verifies the

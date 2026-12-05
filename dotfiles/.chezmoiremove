@@ -31,3 +31,9 @@
 # would delete the symlinks on every apply. link_bin in repos.sh warns about a
 # leftover real file at either path instead.
 .claude/commands/log-session.md
+
+# claude-telegram-bot: the Telegram bot that opened Claude Code sessions from
+# the phone. Replaced by Rex for iOS over Tailscale SSH, so the command goes.
+# The systemd unit is removed by server-bootstrap.sh, not here.
+# Removed 2026-12-05. See docs/client-personal-setup.md.
+.local/bin/claude-telegram-bot
