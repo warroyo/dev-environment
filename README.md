@@ -113,6 +113,8 @@ not source paths — verify with `chezmoi ignored`.
 - [`docs/herdr-cheatsheet.md`](docs/herdr-cheatsheet.md) — the bindings and
   commands you actually need for the persistent session (note: detach is
   `Ctrl-b q`, not `Ctrl-b d`)
+- [`docs/rex-cheatsheet.md`](docs/rex-cheatsheet.md) — Superlogical Rex, on trial
+  beside herdr: where it lives, the commands, restarts
 - [`docs/tmux-cheatsheet.md`](docs/tmux-cheatsheet.md) — tmux, still installed
   for ad-hoc use and as `claude-attach --tmux`
 - [`docs/blog-workflow.md`](docs/blog-workflow.md) — dev-log entry to published

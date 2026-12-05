@@ -128,6 +128,28 @@ Alternatively, set `export CLAUDE_SERVER_HOST=192.168.1.50` in `~/.zsh.local`
 and skip the SSH entry, or add a local DNS record on the UDM SE so
 `ubuntu-home` resolves over the VPN.
 
+## Rex for Mac
+
+Rex is on trial beside herdr (see
+[ARCHITECTURE.md](ARCHITECTURE.md#rex-beside-herdr-the-trial)). The bootstrap
+installs the app with the Homebrew cask `rex-app`. Like herdr, it only draws
+terminals the server owns: nothing Claude-related runs here, and it does not
+need Tailscale.
+
+It uses the same `Host claude-server` entry from section 5, so that must exist
+in `~/.ssh/config.local` and point at the server's **LAN address**
+(`10.10.2.116`), including `User`. At home that is a direct LAN connection; away
+from home the split-tunnel OpenVPN profile routes the same address, so the entry
+never changes and needs no probe. In the app:
+
+1. **Add Remote Host...**
+2. Enter `ssh://claude-server`
+
+With the VPN up (away from home) you land on `claude-main`. The managed
+`~/.ssh/config` deliberately has no LAN-first `Match` block on this laptop; the
+one in `config.local` is the whole mechanism. See
+[rex-cheatsheet.md](rex-cheatsheet.md).
+
 ## 6. Reach the server's other VPN (`client-env`) as a routed network
 
 That environment's identity only allows **one live connection at a time**
