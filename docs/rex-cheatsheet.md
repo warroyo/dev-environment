@@ -13,13 +13,13 @@ what the docs say plus what this repo sets up, nothing more.
 |---|---|
 | Server | `rex.service` + `rex.socket`, a systemd **user** unit on ubuntu-home, written by `rex server install`; lingering keeps it up with nobody logged in |
 | Package | `rex` from Superlogical's apt repo, pinned and held (`REX_VERSION` in `provision/lib/rex.sh`) |
-| Boot wake-up | `rex-wake.service`, ours: `rex server install` enables only `rex.socket`, so this connects to it at boot, which starts `rex.service` and (via its `ExecStartPost`) creates `claude-main` |
+| Boot wake-up | `rex-wake.service`, ours: `rex server install` enables only `rex.socket`, so this connects to it at boot, which starts `rex.service` so sessions are restored and Claude conversations (Remote Control ones included) resume without waiting for a client |
 | Our changes to the unit | a drop-in, `~/.config/systemd/user/rex.service.d/10-dev-environment.conf` |
 | Config | `~/.config/rex/init.lua` (chezmoi, server only) |
 | State and snapshots | `~/.local/state/rex` (saved command lines are plain text: nothing secret on an agent's command line) |
 | Socket | `$XDG_RUNTIME_DIR/rex` |
 | Logs | `journalctl --user -u rex` |
-| Main session | session `claude-main`, block `main` running `claude` in `~/workspace` |
+| Sessions | one per project, picked or created in the Rex app or with `claude-open --rex <dir>`; there is no Rex `claude-main` (that stays on herdr) |
 
 ## Getting in
 
@@ -38,7 +38,6 @@ session is herdr or tmux, which is why both stay installed.
 |---|---|
 | `claude-open --rex <dir>` | A Rex session labelled `<dir>` (path relative to `~/workspace`) running `claude` with Remote Control. |
 | `codex-open --rex <dir>` | A Rex session labelled `cx-<dir>` running `codex` attached to the app-server daemon. |
-| `rex-main-session` | Make sure `claude-main` / `main` exists. Safe to repeat; never restarts a running block. |
 
 Without `--rex` both scripts use herdr, as before. Opening the same directory
 twice reports the existing session instead of starting a second agent.
@@ -111,6 +110,6 @@ after a server restart yet.
 | Panes cannot find `claude` | `echo $PATH` in a pane; the drop-in sets it explicitly. `rex` itself is put first by Rex (`REX_BIN_DIR`). |
 | Agents show `CLAUDE_CODE_*` markers | A server was started by hand from inside a Claude Code session. Stop it and let systemd own it. |
 | Sessions vanish at logout | `loginctl show-user $USER -p Linger`; must be `yes`. |
-| No `claude-main` after a restart | `rex-main-session`; then `rex server logs` / `journalctl --user -u rex`. |
+| Sessions missing after a reboot | `systemctl --user is-enabled rex-wake.service`; then `rex server logs` / `journalctl --user -u rex`. |
 | Claude did not resume | `rex block call -b main program_resume_records`; the server log says why (`not_trusted`, `dir_gone`, ...). |
 | Health at a glance | `provision/verify-server.sh`, the Rex section (warns, never fails). |

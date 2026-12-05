@@ -366,17 +366,17 @@ else
     warn "no systemd user manager reachable — cannot check the Rex user service"
   else
     # rex.socket is what `rex server install` enables, and on its own it only
-    # listens: rex.service (and so claude-main, via its ExecStartPost) starts on
-    # the first client connection, NOT at boot. rex-wake.service, ours, makes
-    # that first connection at boot; without it claude-main waits for a client.
+    # listens: rex.service starts on the first client connection, NOT at boot.
+    # rex-wake.service, ours, makes that first connection at boot so sessions
+    # are restored and Claude conversations resume without waiting for a Mac.
     systemctl --user is-enabled --quiet rex.socket 2>/dev/null \
       && ok "rex.socket enabled (user unit, starts on boot)" \
       || warn "rex.socket NOT enabled — run server-bootstrap.sh (or: rex server install)"
     systemctl --user is-active --quiet rex.service 2>/dev/null \
       && ok "rex.service active" || warn "rex.service not active"
     systemctl --user is-enabled --quiet rex-wake.service 2>/dev/null \
-      && ok "rex-wake.service enabled (claude-main comes up at boot)" \
-      || warn "rex-wake.service NOT enabled — claude-main will not exist after a reboot until a client connects; run server-bootstrap.sh"
+      && ok "rex-wake.service enabled (Rex starts at boot)" \
+      || warn "rex-wake.service NOT enabled — after a reboot Rex stays down (no restore, no Claude resume) until a client connects; run server-bootstrap.sh"
   fi
   [ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null)" = "yes" ] \
     && ok "linger enabled (Rex sessions survive logout)" \
@@ -386,20 +386,6 @@ else
     warn "the Rex server is not answering — systemctl --user start rex.service"
   else
     ok "Rex server responding"
-    if SESSIONS_JSON="$(rex ls --json 2>/dev/null)" && printf '%s' "$SESSIONS_JSON" | python3 -c '
-import json, sys
-d = json.load(sys.stdin)
-sys.exit(0 if any(s.get("label") == "claude-main" for s in d.get("sessions", [])) else 1)
-' 2>/dev/null; then
-      ok "session 'claude-main' exists"
-      if rex block inspect -s claude-main -b main >/dev/null 2>&1; then
-        ok "block 'main' exists in claude-main"
-      else
-        warn "claude-main has no block 'main' — run rex-main-session"
-      fi
-    else
-      warn "session 'claude-main' does not exist — run rex-main-session"
-    fi
   fi
 fi
 

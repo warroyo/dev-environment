@@ -191,8 +191,10 @@ chezmoi data, `serverLanHost` (default in `dotfiles/.chezmoidata.yaml`). If the
 app cannot complete the Tailscale check away from home, try `ssh claude-server`
 in a terminal first to clear it.
 
-You land on `claude-main`. Sessions opened with `claude-open --rex` on the server
-show in the same list. See [rex-cheatsheet.md](rex-cheatsheet.md).
+The app lists the server's Rex sessions. Pick one or create one per project in
+the app, or on the server run `claude-open --rex <dir>`. Nothing is created for
+you: there is no Rex `claude-main` (that stays on herdr). See
+[rex-cheatsheet.md](rex-cheatsheet.md).
 
 Not yet verified from this repo: that the app honours the `Match exec` probe
 (the docs say it runs the system `ssh` with your normal config).

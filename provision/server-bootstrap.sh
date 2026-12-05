@@ -1145,8 +1145,8 @@ install_herdr_service
 # ---------------------------------------------------------------------------
 # Superlogical Rex, beside herdr for the trial. Entirely separate from the
 # herdr unit above (a systemd USER service, its own socket and state), so
-# neither can affect the other. After the chezmoi apply, because the service
-# runs ~/.local/bin/rex-main-session. Not fatal: Rex is on trial and the
+# neither can affect the other. After the chezmoi apply, because the server
+# reads ~/.config/rex/init.lua when it starts. Not fatal: Rex is on trial and the
 # machine works without it, so a failure here warns and the rest of the
 # bootstrap carries on.
 log "Installing Rex (trial, beside herdr)"

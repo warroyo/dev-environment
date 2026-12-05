@@ -72,9 +72,10 @@ re-provision.
 
 [Superlogical Rex](https://www.superlogical.com/rex/docs) runs beside herdr during
 a trial, not instead of it. The server is a systemd **user** unit (`rex.service`,
-socket-activated, kept up by lingering) installed by `provision/lib/rex.sh`, with
-`claude-main` recreated by `rex-main-session`; herdr's unit, socket and state are
-untouched. The Macs attach with Rex for Mac over `ssh://claude-server`. herdr
+socket-activated, kept up by lingering, started at boot by `rex-wake.service`)
+installed by `provision/lib/rex.sh`. There is no Rex `claude-main`: you pick or
+create one session per project in the app, or run `claude-open --rex <dir>`.
+herdr's unit, socket and state are untouched. The Macs attach with Rex for Mac over `ssh://claude-server`. herdr
 stays for the iPhone, the EliteBook, Hermes and as the plain-terminal way in,
 because Rex has no Linux or terminal client. Agent-to-agent waiting and prompting
 through Rex comes later, when Hermes moves. See

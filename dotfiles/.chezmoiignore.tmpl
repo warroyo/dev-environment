@@ -62,12 +62,10 @@
 .local/bin/codex-sessions
 .local/bin/herdr-main-workspace
 {{/*
-  rex-main-session is herdr-main-workspace's Rex twin: it starts `claude` in the
-  claude-main Rex session. init.lua sets the Rex resume rule for the same
-  server. Neither means anything on a machine that has no Rex server (the Macs
-  run the Rex app, which has its own config).
+  init.lua sets the Rex resume rule for the server. It means nothing on a
+  machine that has no Rex server (the Macs run the Rex app, which has its own
+  config).
 */}}
-.local/bin/rex-main-session
 .config/rex
 .config/rex/**
 {{/*

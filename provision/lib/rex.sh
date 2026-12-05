@@ -4,15 +4,15 @@
 #
 #   ensure_rex_server    the pinned apt package, from Superlogical's own repo.
 #   install_rex_service  the personal server as a systemd USER service, linger,
-#                        the environment drop-in, claude-main, and the agent
-#                        skill/hook for Claude Code and Codex.
+#                        the environment drop-in, the boot wake-up, and the
+#                        agent skill/hook for Claude Code and Codex.
 #
 # Linux server only. The Macs get the app from a Homebrew cask, see
 # client-personal-bootstrap.sh and client-work-bootstrap.sh.
 #
 # Expects the caller to have defined `log` and `$SUDO`, as server-bootstrap.sh
-# does, and to have run the chezmoi apply first: this needs
-# ~/.local/bin/rex-main-session to exist.
+# does, and to have run the chezmoi apply first, so ~/.config/rex/init.lua (the
+# resume rule) is in place when the server starts and reads it.
 
 # The version lives HERE and nowhere else, for the same reason as HERDR_VERSION:
 # one constant, one place to bump it.
@@ -234,7 +234,7 @@ install_rex_service() {
   # from here would inherit THIS shell's environment, which is exactly the
   # CLAUDE_CODE_* leak the drop-in exists to prevent (see lib/herdr.sh), and
   # would then hold the socket systemd needs. `local -x` scopes it to this
-  # function and the processes it starts, including rex-main-session.
+  # function and the processes it starts.
   local -x REX_AUTOSTART=0
 
   command -v rex >/dev/null 2>&1 || {
@@ -285,16 +285,12 @@ install_rex_service() {
   #     as the damaging ones, in case something ran `systemctl --user
   #     import-environment` from inside a Claude Code session. systemd cannot
   #     unset by glob, so this is the known pair, not a general guarantee.
-  # ExecStartPost recreates claude-main every time the server starts, which is
-  # what herdr-server.service's ExecStartPost does. The leading '-' means a
-  # failure there never fails the server's start.
   tmp="$(mktemp)"
   cat >"$tmp" <<EOF
 # Managed by dev-environment/provision/lib/rex.sh — do not edit by hand.
 [Service]
 Environment=PATH=${HOME}/.local/bin:${HOME}/.krew/bin:${HOME}/.npm-global/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 UnsetEnvironment=CLAUDE_CODE_CHILD_SESSION CLAUDE_CODE_MESSAGING_SOCKET
-ExecStartPost=-${HOME}/.local/bin/rex-main-session
 EOF
   if _rex_install_file "$dropin" 0644 "$tmp"; then
     log "Wrote $dropin"
@@ -305,16 +301,14 @@ EOF
 
   # --- rex-wake.service ------------------------------------------------------
   # `rex server install` enables rex.socket ONLY. After a reboot the socket
-  # listens but rex.service, and with it the ExecStartPost above that creates
-  # claude-main and lets Claude resume, does not run until some client connects.
-  # herdr-server.service starts at boot unconditionally, so without this Rex
-  # would not match it. We cannot enable rex.service ourselves without editing
-  # Superlogical's units, so this small one-shot of OUR own connects to the
-  # socket at login/boot: socket activation starts rex.service, whose
-  # ExecStartPost then runs rex-main-session.
-  #
-  # It deliberately does NOT run rex-main-session itself. That would race the
-  # ExecStartPost and could create two `main` blocks.
+  # listens but rex.service does not run until some client connects, so the
+  # saved sessions are not restored and Claude Code conversations (Remote
+  # Control ones included) do not resume until a Mac attaches. herdr-server.service
+  # starts at boot unconditionally, so without this Rex would not match it. We
+  # cannot enable rex.service ourselves without editing Superlogical's units, so
+  # this small one-shot of OUR own connects to the socket at boot: socket
+  # activation starts rex.service, which restores the sessions and resumes what
+  # has a resume rule (init.lua).
   #
   # `rex server status` is the connection. REX_AUTOSTART=0 so that it can only
   # reach the systemd-owned socket and never spawn a server of its own with this
@@ -351,7 +345,7 @@ EOF
   # block below is about to bring up anyway. It does not count toward `changed`:
   # nothing about it needs a server restart.
   systemctl --user enable rex-wake.service >/dev/null 2>&1 || \
-    log "WARNING: could not enable rex-wake.service — claude-main will not appear at boot until a client connects."
+    log "WARNING: could not enable rex-wake.service — Rex will not start at boot until a client connects."
 
   # --- start / restart -------------------------------------------------------
   # Restarting ends every program in every session (they are restored, and only
@@ -382,16 +376,6 @@ EOF
     log "Starting rex.service"
     systemctl --user start rex.service || \
       log "WARNING: rex.service failed to start — check 'journalctl --user -u rex'."
-  fi
-
-  # --- claude-main -----------------------------------------------------------
-  # Also run explicitly: the ExecStartPost above only fires when the server
-  # (re)starts, and this covers a server that was already up. Idempotent.
-  if [ -x "$HOME/.local/bin/rex-main-session" ]; then
-    "$HOME/.local/bin/rex-main-session" || \
-      log "WARNING: rex-main-session failed — run it by hand to see why."
-  else
-    log "WARNING: ~/.local/bin/rex-main-session missing — run 'chezmoi apply' first."
   fi
 
   # --- agent skill and hook --------------------------------------------------

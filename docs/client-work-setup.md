@@ -145,7 +145,9 @@ never changes and needs no probe. In the app:
 1. **Add Remote Host...**
 2. Enter `ssh://claude-server`
 
-With the VPN up (away from home) you land on `claude-main`. The managed
+With the VPN up (away from home) the app lists the server's Rex sessions: pick
+one, or create one per project in the app (or on the server with
+`claude-open --rex <dir>`). The managed
 `~/.ssh/config` deliberately has no LAN-first `Match` block on this laptop; the
 one in `config.local` is the whole mechanism. See
 [rex-cheatsheet.md](rex-cheatsheet.md).
