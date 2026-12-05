@@ -53,9 +53,9 @@ same safety).
 | `rex ls` / `rex ls --json` | List sessions. |
 | `rex session inspect [S]` | A session and the clients attached to it. |
 | `rex block ls -s S` | Blocks in a session. |
-| `rex block inspect -s S -b LABEL` | One block, including its methods. Exit 3 means not found. |
+| `rex block inspect -s S LABEL [--json]` | One block, including its methods. The block is positional; there is no `-b` here. Exit 3 means not found. |
 | `rex capture -s S -b LABEL --trim` | Print a terminal's screen and scrollback. `--unwrap` joins wrapped lines. |
-| `rex send --submit -s S -b LABEL 'text'` | Paste text and press Enter in one piece (use this for prompts to agents). |
+| `rex send -s S -b LABEL 'text'` then `rex send-key -s S -b LABEL enter` | Type a prompt into an agent and submit it. `--submit` only exists from server 1.0.2-preview; 1.0.1 rejects it. |
 | `rex send-key -b LABEL enter` | Press a key; `ctrl+c` interrupts. |
 | `rex events -s S --json` | Stream events, one JSON object per line. |
 | `rex wait -b LABEL` | Wait for the **program to exit**; it does not wait for "done". |
