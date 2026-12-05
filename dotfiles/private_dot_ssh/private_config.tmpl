@@ -25,6 +25,34 @@ Host *
   ServerAliveCountMax 3
   Compression yes
 
+{{ if and (eq .role "personal") (eq .chezmoi.os "darwin") -}}
+# ----------------------------------------------------------------------------
+# claude-server over the LAN when the server answers there, tailnet otherwise.
+# Rex for Mac runs the system ssh against `ssh://claude-server`, so this one
+# block decides the path for it and for claude-attach alike.
+#
+# At home the probe succeeds and ssh uses the LAN address with a key: no
+# Tailscale, no browser check. Away it fails and the Host block below applies,
+# which is the tailnet name and Tailscale SSH with its 12-hour check, the same
+# gate as before. The probe costs up to a second per connection when away.
+# A foreign network that happens to use this address would fail host key
+# verification rather than connect somewhere else.
+#
+# Two ordering rules. This Match must come BEFORE `Host claude-server`, because
+# ssh keeps the first value it obtains for each keyword. And `originalhost`,
+# not `host`: `host` compares against the name AFTER HostName has been applied,
+# `originalhost` against the name typed on the command line.
+#
+# `nc -G 1` is macOS's connect-timeout flag (GNU/OpenBSD nc spell it -w), which
+# is why this is rendered only for the personal role on darwin. The address is
+# the chezmoi data value serverLanHost, default in .chezmoidata.yaml.
+# UNVERIFIED: the Match exec probe from inside the Rex app (the app is said to
+# run the system ssh with the normal config; untested).
+# ----------------------------------------------------------------------------
+Match originalhost claude-server exec "nc -z -G 1 {{ .serverLanHost }} 22 >/dev/null 2>&1"
+  HostName {{ .serverLanHost }}
+
+{{ end -}}
 {{ if $claudeAllowed -}}
 # ----------------------------------------------------------------------------
 # Claude Code server — reached over Tailscale.
