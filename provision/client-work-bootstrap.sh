@@ -34,6 +34,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib/brew.sh"
 # shellcheck source=lib/herdr.sh
 source "${SCRIPT_DIR}/lib/herdr.sh"
+# shellcheck source=lib/rex.sh
+source "${SCRIPT_DIR}/lib/rex.sh"
 
 log "Updating Homebrew"
 brew update
@@ -83,6 +85,8 @@ ensure_herdr
 # OpenVPN, and `Host claude-server` in ~/.ssh/config.local says which address.
 log "Installing Rex for Mac"
 ensure_cask rex-app Rex.app
+# The server as a saved Rex host, routed by ~/.ssh/config (see lib/rex.sh).
+ensure_rex_host ubuntu-home ssh://claude-server
 
 # Kubernetes tooling — general layer, nothing Claude-related, so it applies here
 # exactly as on the other two machines. The probe argument matters more on this
