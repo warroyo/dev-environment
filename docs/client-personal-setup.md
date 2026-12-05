@@ -164,6 +164,41 @@ roaming link, at the cost of clipboard image paste); `claude-attach --tmux` is
 the escape hatch for when the herdr server is what's broken. See
 [herdr-cheatsheet.md](herdr-cheatsheet.md).
 
+## Rex for Mac
+
+Rex runs beside herdr during a trial (see
+[ARCHITECTURE.md](ARCHITECTURE.md#rex-beside-herdr-the-trial)). The bootstrap
+installs the app with the Homebrew cask `rex-app`, which also links the `rex`
+CLI into Homebrew's bin.
+
+In the app choose **Add Remote Host...** and enter:
+
+```
+ssh://claude-server
+```
+
+The app runs the system `ssh`, so the address comes from `~/.ssh/config`, and
+the managed config picks it for you:
+
+- **At home**, `claude-server` resolves to the LAN address (`10.10.2.116`) when
+  the server answers there on port 22: key auth, no Tailscale, no browser check.
+- **Away**, the probe fails (up to a second per connection) and the existing
+  `Host claude-server` block applies: the tailnet name and Tailscale SSH, with
+  its 12-hour browser check, the same gate as `claude-attach`.
+
+The login name comes from `~/.ssh/config.local` (section 2b). The LAN address is
+chezmoi data, `serverLanHost` (default in `dotfiles/.chezmoidata.yaml`). If the
+app cannot complete the Tailscale check away from home, try `ssh claude-server`
+in a terminal first to clear it.
+
+The app lists the server's Rex sessions. Pick one or create one per project in
+the app, or on the server run `claude-open --rex <dir>`. Nothing is created for
+you: there is no Rex `claude-main` (that stays on herdr). See
+[rex-cheatsheet.md](rex-cheatsheet.md).
+
+Not yet verified from this repo: that the app honours the `Match exec` probe
+(the docs say it runs the system `ssh` with your normal config).
+
 ## Primary surface
 
 Ghostty + herdr (via `claude-attach`) is the primary surface for actually

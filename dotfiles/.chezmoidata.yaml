@@ -31,3 +31,9 @@ role: "restricted"
 # Generic and functionally required; override in ~/.config/chezmoi/chezmoi.toml
 # if yours differs.
 serverHost: "ubuntu-home"
+
+# The server's LAN address, used by the personal role's LAN-first `Match` block
+# in ~/.ssh/config (private_dot_ssh/private_config.tmpl). The work laptop does
+# not use it: it points claude-server at this address by hand in
+# ~/.ssh/config.local. Override in ~/.config/chezmoi/chezmoi.toml if it moves.
+serverLanHost: "10.10.2.116"

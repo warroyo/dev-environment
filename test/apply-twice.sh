@@ -63,6 +63,12 @@ for f in .local/bin/claude-open .local/bin/claude-telegram-bot; do
   if [ "$ROLE" = "server" ]; then expect_present "$f"; else expect_absent "$f"; fi
 done
 
+# Rex (trial, beside herdr): the Rex config exists only where a Rex server
+# does. The Macs run the Rex app, which has its own config, so a managed
+# ~/.config/rex there would be dead weight.
+if [ "$ROLE" = "server" ]; then expect_present .config/rex/init.lua
+else expect_absent .config/rex/init.lua; fi
+
 # The lab permission rules are merged into Claude Code's settings where it runs
 # (modify_settings.json): the admin-SSH deny must be there on the server, and
 # no settings file should appear anywhere else.

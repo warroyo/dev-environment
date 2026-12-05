@@ -51,6 +51,17 @@ ensure_formula gh                      gh
 log "Installing herdr"
 ensure_herdr
 
+# Rex for Mac, the native client for the Rex server on the always-on host (it
+# runs beside herdr during the trial). Homebrew has a cask, `rex-app`, so there
+# is no dmg to script: ensure_cask skips an app that is already in /Applications
+# however it got there, and the app updates itself (the cask is auto_updates).
+# The cask also links the `rex` CLI into Homebrew's bin.
+#
+# It is a client of the SERVER's sessions and runs no agent locally, so it does
+# not touch the rule below.
+log "Installing Rex for Mac"
+ensure_cask rex-app Rex.app
+
 # Kubernetes tooling, matching what server-bootstrap.sh installs by hand there
 # (no Homebrew on the server, so those are release tarballs). The `k` alias and
 # krew's PATH entry are in the shared shell config, so they light up as soon as

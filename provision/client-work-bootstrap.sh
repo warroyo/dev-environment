@@ -69,6 +69,21 @@ ensure_formula gh                      gh
 log "Installing herdr"
 ensure_herdr
 
+# Rex for Mac, the native client for the Rex server on the always-on host (it
+# runs beside herdr during the trial). Homebrew has a cask, `rex-app`, so there
+# is no dmg to script: ensure_cask skips an app that is already in /Applications
+# however it got there, and the app updates itself (the cask is auto_updates).
+# The cask also links the `rex` CLI into Homebrew's bin.
+#
+# It is a client of the SERVER's sessions and runs no agent locally, so it does
+# not touch the rule below.
+# Constraint #1 below (no Claude Code here) is unaffected for the same reason
+# herdr is not: Rex for Mac only draws terminals the server owns. Constraint #2
+# (no Tailscale) holds too: this machine reaches the server over the LAN or
+# OpenVPN, and `Host claude-server` in ~/.ssh/config.local says which address.
+log "Installing Rex for Mac"
+ensure_cask rex-app Rex.app
+
 # Kubernetes tooling — general layer, nothing Claude-related, so it applies here
 # exactly as on the other two machines. The probe argument matters more on this
 # laptop than elsewhere: IT-managed machines often already have a kubectl

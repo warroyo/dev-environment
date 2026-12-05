@@ -62,6 +62,13 @@
 .local/bin/codex-sessions
 .local/bin/herdr-main-workspace
 {{/*
+  init.lua sets the Rex resume rule for the server. It means nothing on a
+  machine that has no Rex server (the Macs run the Rex app, which has its own
+  config).
+*/}}
+.config/rex
+.config/rex/**
+{{/*
   cx / cxo run codex in the current shell, so they follow codex-open exactly.
 */}}
 .config/shell/source/70_codex.sh

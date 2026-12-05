@@ -7,6 +7,7 @@
 #   claude-open a/b                 # nested paths are fine
 #   claude-open --local my-project  # skip Remote Control (plain local session)
 #   claude-open --session-name a/b  # print the session name and do nothing else
+#   claude-open --rex my-project    # the same, as a Rex session instead of herdr
 #
 # Prints the session name on success. Safe to re-run: an existing workspace for
 # the same directory is reported, never restarted, so a live conversation is
@@ -26,21 +27,36 @@
 # This is what claude-telegram-bot calls, but it is a normal command — running
 # it by hand over SSH does exactly the same thing, and `claude-attach` joins
 # whatever it started.
+#
+# --rex: the same job against the Rex server (provision/lib/rex.sh) instead of
+# herdr. It is a flag on this script, not a second script, because everything
+# that makes this file worth having is shared and security-relevant (the path
+# allow-list, the symlink check, the label rules, the trust pre-record) and a
+# copy would drift from it; it already has once, see --session-name above. Only
+# the calls that talk to the multiplexer differ, and they are fenced into one
+# `if [ "$BACKEND" = rex ]` block. herdr stays the default: nothing changes for
+# the Telegram bot or anyone who does not pass --rex.
+#
+# Under Rex the label is the same path relative to ~/workspace, used for BOTH
+# the session and its one agent block, so `rex capture -s <label> -b <label>`
+# addresses it with no lookup. Rex labels are free text like herdr's.
 set -euo pipefail
 
 WORKSPACE="${CLAUDE_WORKSPACE:-$HOME/workspace}"
 HERDR="${HERDR_BIN:-$HOME/.local/bin/herdr}"
 REMOTE_CONTROL=1
 NAME_ONLY=0
+BACKEND=herdr
 
 usage() {
   cat <<'EOF'
-usage: claude-open [--local] <dir>
+usage: claude-open [--local] [--rex] <dir>
        claude-open --session-name <dir>
 
   <dir>           path relative to ~/workspace (or an absolute path inside it).
                   Created if it does not exist.
   --local         start without Remote Control.
+  --rex           use the Rex server instead of herdr.
   --session-name  print the session name for <dir> and exit, without creating
                   the directory or starting anything.
 EOF
@@ -49,6 +65,7 @@ EOF
 while [ $# -gt 0 ]; do
   case "$1" in
     --local) REMOTE_CONTROL=0; shift ;;
+    --rex) BACKEND=rex; shift ;;
     --session-name) NAME_ONLY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     --) shift; break ;;
@@ -126,12 +143,44 @@ if [ "$NAME_ONLY" -eq 1 ]; then
   exit 0
 fi
 
-command -v python3 >/dev/null 2>&1 || {
-  printf 'claude-open: python3 is required\n' >&2; exit 1; }
-[ -x "$HERDR" ] || { printf 'claude-open: %s not found\n' "$HERDR" >&2; exit 1; }
-"$HERDR" status server >/dev/null 2>&1 || {
-  printf 'claude-open: the herdr server is not running (systemctl status herdr-server)\n' >&2
-  exit 1; }
+# ---------------------------------------------------------------------------
+# Pre-record the trust decision for the directory. Claude Code asks "do you
+# trust this folder?" the first time it runs anywhere new and requires an
+# interactive answer; started with nobody attached there is nobody to answer, so
+# it prints the prompt, gets no input and exits — leaving an empty pane. This is
+# the same problem, and the same fix, as in provision/server-bootstrap.sh; see
+# the long comment there. It edits Claude Code's own config file, which is not a
+# documented interface, so if the format changes this quietly stops working and
+# the prompt comes back (the pane survives either way — herdr starts claude in a
+# shell, so a claude that exits leaves the shell behind).
+record_trust() {
+  local CLAUDE_CFG="$HOME/.claude.json"
+  if [ -f "$CLAUDE_CFG" ] && command -v python3 >/dev/null 2>&1; then
+    python3 - "$CLAUDE_CFG" "$TARGET" <<'PYEOF' || true
+import json, os, shutil, sys, tempfile
+cfg_path, workdir = sys.argv[1], sys.argv[2]
+try:
+    with open(cfg_path) as f:
+        cfg = json.load(f)
+except (OSError, ValueError):
+    sys.exit(0)
+proj = cfg.setdefault("projects", {}).setdefault(workdir, {})
+if proj.get("hasTrustDialogAccepted") is True:
+    sys.exit(0)
+proj["hasTrustDialogAccepted"] = True
+shutil.copy2(cfg_path, cfg_path + ".bak")
+# Written via a temp file in the same directory then renamed: this runs while a
+# live Claude Code session may be reading the file, and a half-written
+# .claude.json costs every session's history and trust decisions.
+d = os.path.dirname(cfg_path) or "."
+fd, tmp = tempfile.mkstemp(dir=d)
+with os.fdopen(fd, "w") as f:
+    json.dump(cfg, f, indent=2)
+shutil.copymode(cfg_path, tmp)
+os.replace(tmp, cfg_path)
+PYEOF
+  fi
+}
 
 # Agent names are NOT free text — herdr requires [a-z][a-z0-9_-]{0,31} and
 # uniqueness among live agents. So the flattening the workspace label escaped
@@ -141,6 +190,95 @@ command -v python3 >/dev/null 2>&1 || {
 AGENT="$(printf '%s' "$REL" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_-' '-' | cut -c1-24)"
 case "$AGENT" in [a-z]*) ;; *) AGENT="a${AGENT}" ;; esac
 AGENT="${AGENT%-}-$(printf '%s' "$REL" | sha256sum | cut -c1-6)"
+
+# ---------------------------------------------------------------------------
+# --rex: everything below this block is the herdr path, untouched. This block
+# does the same four things (find, trust, create, start) against Rex and exits.
+#
+# REX_AUTOSTART=0 so that a stopped server is an error here, not a surprise:
+# a `rex` command would otherwise start a personal server with THIS process's
+# environment, leaking whatever launched us into every pane (the CLAUDE_CODE_*
+# problem lib/herdr.sh and lib/rex.sh both describe), outside systemd.
+if [ "$BACKEND" = rex ]; then
+  command -v python3 >/dev/null 2>&1 || {
+    printf 'claude-open: python3 is required\n' >&2; exit 1; }
+  REX="${REX_BIN:-rex}"
+  command -v "$REX" >/dev/null 2>&1 || { printf 'claude-open: rex not found\n' >&2; exit 1; }
+  export REX_AUTOSTART=0
+  "$REX" server status >/dev/null 2>&1 || {
+    printf 'claude-open: the Rex server is not running (systemctl --user status rex)\n' >&2
+    exit 1; }
+
+  rex_session_id() {
+    "$REX" ls --json 2>/dev/null | python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    sys.exit(0)
+for s in d.get("sessions", []):
+    if s.get("label") == sys.argv[1]:
+        print(s["session_id"]); break
+' "$SESSION"
+  }
+
+  # `rex capture --unwrap` joins the lines the terminal wrapped, which is what
+  # the sed/tr pipeline in session_url() does for herdr; keep that too, it is
+  # harmless on already-joined text and the banner is hard-wrapped by claude.
+  rex_session_url() {                     # rex_session_url <session_id>
+    "$REX" capture -s "$1" -b "$SESSION" --trim --unwrap 2>/dev/null \
+      | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' \
+      | tr -d '\n' \
+      | grep -oE 'https://claude\.ai/code/session_[A-Za-z0-9_-]+' | tail -n1 || true
+  }
+
+  SID="$(rex_session_id)"
+  if [ -n "$SID" ]; then
+    printf '%s\n' "$SESSION"
+    URL="$(rex_session_url "$SID")"
+    if [ -n "$URL" ]; then printf '%s\n' "$URL"; fi
+    printf 'already running (open the session in the Rex app)\n' >&2
+    exit 0
+  fi
+
+  command -v claude >/dev/null 2>&1 || {
+    printf 'claude-open: the claude CLI is not on PATH\n' >&2; exit 1; }
+  record_trust
+
+  # UNVERIFIED: that `rex new --json` prints the id as .session_id (the
+  # shell-scripting doc says it does).
+  SID="$("$REX" new "$SESSION" --cwd "$TARGET" --json | python3 -c '
+import json, sys
+print(json.load(sys.stdin)["session_id"])
+')"
+  [ -n "$SID" ] || { printf 'claude-open: could not create a session for %s\n' "$SESSION" >&2; exit 1; }
+
+  # `rex new` leaves a plain shell in the first window; the agent is a second
+  # window labelled like the session. --focus=false for the same reason as the
+  # herdr path's --no-focus: this usually runs from the phone while someone may
+  # be attached elsewhere. `rex run -- COMMAND` runs claude through the login
+  # shell's environment and closes the block when claude exits.
+  RUN_ARGS=(-s "$SID" --label "$SESSION" --cwd "$TARGET" --focus=false -- claude)
+  if [ "$REMOTE_CONTROL" -eq 1 ]; then RUN_ARGS+=(--remote-control "$AGENT"); fi
+  "$REX" run "${RUN_ARGS[@]}" >/dev/null
+  printf '%s\n' "$SESSION"
+
+  if [ "$REMOTE_CONTROL" -eq 1 ]; then
+    for _ in $(seq 1 "${CLAUDE_OPEN_URL_TIMEOUT:-30}"); do
+      URL="$(rex_session_url "$SID")"
+      if [ -n "$URL" ]; then printf '%s\n' "$URL"; break; fi
+      sleep 1
+    done
+  fi
+  exit 0
+fi
+
+command -v python3 >/dev/null 2>&1 || {
+  printf 'claude-open: python3 is required\n' >&2; exit 1; }
+[ -x "$HERDR" ] || { printf 'claude-open: %s not found\n' "$HERDR" >&2; exit 1; }
+"$HERDR" status server >/dev/null 2>&1 || {
+  printf 'claude-open: the herdr server is not running (systemctl status herdr-server)\n' >&2
+  exit 1; }
 
 # The workspace id for a label, empty if there is none. Labels are unique here
 # because they are paths, so the first match is the only match.
@@ -208,42 +346,7 @@ fi
 command -v claude >/dev/null 2>&1 || {
   printf 'claude-open: the claude CLI is not on PATH\n' >&2; exit 1; }
 
-# ---------------------------------------------------------------------------
-# Pre-record the trust decision for the directory. Claude Code asks "do you
-# trust this folder?" the first time it runs anywhere new and requires an
-# interactive answer; started with nobody attached there is nobody to answer, so
-# it prints the prompt, gets no input and exits — leaving an empty pane. This is
-# the same problem, and the same fix, as in provision/server-bootstrap.sh; see
-# the long comment there. It edits Claude Code's own config file, which is not a
-# documented interface, so if the format changes this quietly stops working and
-# the prompt comes back (the pane survives either way — herdr starts claude in a
-# shell, so a claude that exits leaves the shell behind).
-CLAUDE_CFG="$HOME/.claude.json"
-if [ -f "$CLAUDE_CFG" ] && command -v python3 >/dev/null 2>&1; then
-  python3 - "$CLAUDE_CFG" "$TARGET" <<'PYEOF' || true
-import json, os, shutil, sys, tempfile
-cfg_path, workdir = sys.argv[1], sys.argv[2]
-try:
-    with open(cfg_path) as f:
-        cfg = json.load(f)
-except (OSError, ValueError):
-    sys.exit(0)
-proj = cfg.setdefault("projects", {}).setdefault(workdir, {})
-if proj.get("hasTrustDialogAccepted") is True:
-    sys.exit(0)
-proj["hasTrustDialogAccepted"] = True
-shutil.copy2(cfg_path, cfg_path + ".bak")
-# Written via a temp file in the same directory then renamed: this runs while a
-# live Claude Code session may be reading the file, and a half-written
-# .claude.json costs every session's history and trust decisions.
-d = os.path.dirname(cfg_path) or "."
-fd, tmp = tempfile.mkstemp(dir=d)
-with os.fdopen(fd, "w") as f:
-    json.dump(cfg, f, indent=2)
-shutil.copymode(cfg_path, tmp)
-os.replace(tmp, cfg_path)
-PYEOF
-fi
+record_trust
 
 # --no-focus: this usually runs from the phone, with someone possibly attached
 # on a laptop. Creating a workspace should not yank their view somewhere they
