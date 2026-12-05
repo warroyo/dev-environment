@@ -103,8 +103,8 @@ EV = "evo-x2 "
 # The work laptop is left out on purpose: it is outside the lab.
 box("MacBook Air", 3, 2, 15, 9, "MacBook Air · tailnet", bg=CLIENT,
     connections=[link("ubuntu-home", 0, -1, -0.72, 1)])
-box("Phone", 35.1, 2, 14.5, 9, "Phone · Telegram", bg=CLIENT,
-    connections=[link("telegram-bot", 0, -1, 0, 1, field=UH + "claude-telegram-bot.service")])
+box("Phone", 35.1, 2, 14.5, 9, "Phone · Rex · tailnet", bg=CLIENT,
+    connections=[link("ubuntu-home", 0, -1, 0.25, 1)])
 
 # --- Off-box -----------------------------------------------------------------
 box("Grafana Cloud", 74, 2, 23, 9, "Grafana Cloud", bg=CLOUD)
@@ -123,7 +123,6 @@ box("ubuntu-home status", 3.5, 18.5, 22, 6, "ubuntu-home · agent host", bg=GREY
 chips = {
     (0, 0): ("agents", "Claude Code · Codex", None),
     (1, 0): ("herdr", "herdr-server", UH + "herdr-server.service"),
-    (2, 0): ("telegram-bot", "claude-telegram-bot", UH + "claude-telegram-bot.service"),
     (3, 0): ("alloy", "Alloy", UH + "alloy.service"),
     (0, 1): ("dnsmasq", "dnsmasq split DNS", UH + "dnsmasq.service"),
     (1, 1): ("docker", "docker", UH + "docker.service"),

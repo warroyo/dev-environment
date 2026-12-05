@@ -88,8 +88,8 @@ done
 RAW="$1"
 
 # ---------------------------------------------------------------------------
-# Path handling — identical to claude-open, because the argument arrives from a
-# Telegram message either way and the only thing either script may open is a
+# Path handling — identical to claude-open, because the argument is untrusted
+# either way and the only thing either script may open is a
 # directory inside $WORKSPACE.
 case "$RAW" in
   "$WORKSPACE"|"$WORKSPACE"/*) TARGET="$RAW" ;;

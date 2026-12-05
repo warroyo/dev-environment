@@ -44,8 +44,8 @@ the one binding that will catch you out coming from tmux.
 
 The sidebar is the thing tmux had no answer for: every workspace with its
 agent's live state — `idle`, `working`, `blocked`, `done`. It only earns its
-place with more than one agent running, which is the normal state once the
-Telegram bot has opened a few.
+place with more than one agent running, which is the normal state once
+several sessions are open.
 
 ## Agent states
 

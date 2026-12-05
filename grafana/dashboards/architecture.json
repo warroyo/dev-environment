@@ -437,7 +437,7 @@
               "config": {
                 "text": {
                   "mode": "fixed",
-                  "fixed": "Phone \u00b7 Telegram"
+                  "fixed": "Phone \u00b7 Rex \u00b7 tailnet"
                 },
                 "color": {
                   "fixed": "#e6e6e6"
@@ -475,14 +475,13 @@
                     "y": -1
                   },
                   "target": {
-                    "x": 0,
+                    "x": 0.25,
                     "y": 1
                   },
-                  "targetName": "telegram-bot",
+                  "targetName": "ubuntu-home",
                   "path": "straight",
                   "color": {
-                    "fixed": "#a8adb5",
-                    "field": "ubuntu-home claude-telegram-bot.service"
+                    "fixed": "#a8adb5"
                   },
                   "size": {
                     "fixed": 2,
@@ -759,46 +758,6 @@
               "placement": {
                 "left": 19.3,
                 "right": 66.2,
-                "top": 27.0,
-                "bottom": 65.5
-              },
-              "constraint": {
-                "horizontal": "scale",
-                "vertical": "scale"
-              },
-              "connections": []
-            },
-            {
-              "type": "rectangle",
-              "name": "telegram-bot",
-              "config": {
-                "text": {
-                  "mode": "fixed",
-                  "fixed": "claude-telegram-bot"
-                },
-                "color": {
-                  "fixed": "#e6e6e6"
-                },
-                "size": 12,
-                "align": "center",
-                "valign": "middle"
-              },
-              "background": {
-                "color": {
-                  "fixed": "#5a5f66",
-                  "field": "ubuntu-home claude-telegram-bot.service"
-                }
-              },
-              "border": {
-                "color": {
-                  "fixed": "transparent"
-                },
-                "width": 0,
-                "radius": 6
-              },
-              "placement": {
-                "left": 35.1,
-                "right": 50.400000000000006,
                 "top": 27.0,
                 "bottom": 65.5
               },

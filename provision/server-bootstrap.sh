@@ -307,9 +307,9 @@ fi
 #
 # Symlinked into /usr/local/bin rather than adding /usr/local/go/bin to PATH:
 # that directory is already on PATH for interactive shells AND for the systemd
-# units (herdr-server, claude-telegram-bot, codex-app-server), which each spell
-# their PATH out explicitly. A new PATH entry would have to be added in four
-# places and would be missing from any that got forgotten.
+# units (herdr-server, codex-app-server), which each spell their PATH out
+# explicitly. A new PATH entry would have to be added in each of them and
+# would be missing from any that got forgotten.
 #
 # ~/go/bin (GOPATH binaries, what `go install` writes) is separate and already
 # handled by 40_path.sh.
@@ -996,8 +996,7 @@ apply_dotfiles server "$REPO_ROOT"
 # ---------------------------------------------------------------------------
 # Working repos. After apply_dotfiles, because ~/.gitconfig and ~/.ssh/config
 # are what the clones authenticate with, and well before the telegram bot
-# section below, because ~/workspace/warroyo-blog has to exist by the time the
-# bot that opens it is enabled. Warns rather than aborts when credentials are
+# section below. Warns rather than aborts when credentials are
 # missing — see lib/repos.sh.
 log "Cloning working repos"
 ensure_work_repos
@@ -1160,7 +1159,7 @@ fi
 # Codex counterpart of `claude --remote-control`, except that it is enrolled
 # once per machine rather than per session.
 #
-# After the chezmoi apply, because codex-open (what the Telegram bot calls) is
+# After the chezmoi apply, because codex-open is
 # a dotfile, and after install_herdr_service, because the sessions it starts
 # are herdr workspaces in the same server as claude-main.
 log "Starting the Codex app-server daemon"
@@ -1207,66 +1206,33 @@ log "Installing the second-brain site"
 install_second_brain_site || true
 
 # ---------------------------------------------------------------------------
-log "Writing claude-telegram-bot systemd service"
-# The phone entry point: a Telegram bot that runs claude-open, which starts a
-# detached tmux session with `claude --remote-control` in a directory under
-# ~/workspace. The conversation itself then happens in the Claude app over
-# Remote Control — the bot only ever starts, lists and stops sessions.
-#
-# The token and the chat allow-list live in ~/.secrets/telegram-bot, outside
-# git like every other credential here. The unit is written unconditionally so
-# it is ready the moment that file exists, but it is only ENABLED once it does:
-# without a token the service would fail and Restart=always would turn that
-# into a permanent restart loop in the journal.
+log "Retiring the claude-telegram-bot service"
+# The Telegram bot that opened Claude Code sessions from the phone is gone: the
+# phone reaches the server with Rex for iOS over Tailscale SSH now. A unit left
+# on disk would keep a live bot polling Telegram with a token nobody maintains,
+# so this stops it, disables it and deletes the unit. Every step is a no-op on
+# a machine that never had it, so it is safe on every run. The command itself
+# (~/.local/bin/claude-telegram-bot) is removed by dotfiles/.chezmoiremove.
 TG_UNIT_PATH="/etc/systemd/system/claude-telegram-bot.service"
-TG_SECRETS="$HOME/.secrets/telegram-bot"
-
-cat <<EOF | $SUDO tee "$TG_UNIT_PATH" >/dev/null
-# Managed by dev-environment/provision/server-bootstrap.sh — do not edit by hand.
-[Unit]
-Description=Telegram bot that opens Claude Code sessions in ~/workspace
-After=network-online.target claude-tmux.service
-Wants=network-online.target
-
-[Service]
-Type=simple
-User=${USER}
-WorkingDirectory=${HOME}
-Environment=HOME=${HOME}
-# Same PATH as claude-tmux.service, and for the same reason: systemd's default
-# omits ~/.local/bin (claude-open, claude-session) and the npm global bin dir
-# (claude itself), so without this every /open fails with "command not found".
-Environment=PATH=${HOME}/.local/bin:${HOME}/.krew/bin:${HOME}/.npm-global/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-ExecStart=${HOME}/.local/bin/claude-telegram-bot
-# Long-polling against api.telegram.org: transient network failures are normal
-# and the bot handles them itself, but a hard exit (bad token, killed process)
-# should still come back.
-Restart=always
-RestartSec=10
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-$SUDO systemctl daemon-reload
-if [ -r "$TG_SECRETS" ]; then
-  $SUDO systemctl enable claude-telegram-bot.service >/dev/null 2>&1 || true
-  # restart, not start: picks up an edited token or allow-list on a re-run.
-  $SUDO systemctl restart claude-telegram-bot.service || \
-    log "WARNING: claude-telegram-bot.service failed to start — check 'journalctl -u claude-telegram-bot'."
-else
-  $SUDO systemctl disable claude-telegram-bot.service >/dev/null 2>&1 || true
-  log "  no ${TG_SECRETS} yet — bot left disabled. To enable it:"
-  log "    TELEGRAM_BOT_TOKEN=... ./provision/telegram-bot-setup.sh"
-  log "  That finds your chat id, writes the secrets file and enables the unit."
-  log "  See docs/server-setup.md for the @BotFather half."
+if [ -e "$TG_UNIT_PATH" ]; then
+  $SUDO systemctl disable --now claude-telegram-bot.service >/dev/null 2>&1 || true
+  $SUDO rm -f "$TG_UNIT_PATH"
+  $SUDO systemctl daemon-reload
+  $SUDO systemctl reset-failed claude-telegram-bot.service >/dev/null 2>&1 || true
+  log "  claude-telegram-bot.service stopped, disabled and removed"
+fi
+# The token file is a credential, so it is never deleted from here, only
+# pointed out. Revoking the token first is what makes the bot truly dead.
+if [ -e "$HOME/.secrets/telegram-bot" ]; then
+  log "  NOTE: ~/.secrets/telegram-bot is left over from the retired Telegram bot."
+  log "    Revoke its token with @BotFather (/revoke), then delete the file by hand."
 fi
 
 # ---------------------------------------------------------------------------
 # Lab metrics: Grafana Alloy ships this box's metrics and the lab targets'
 # (scraped over the tailnet) to Grafana Cloud. Skipped with a warning until
-# ~/.secrets/grafana-cloud exists, the same way the Telegram bot waits for its
-# token. See lib/alloy.sh and docs/lab-metrics.md.
+# ~/.secrets/grafana-cloud exists, the same way other optional pieces wait for
+# their credentials. See lib/alloy.sh and docs/lab-metrics.md.
 # shellcheck source=lib/alloy.sh
 source "${SCRIPT_DIR}/lib/alloy.sh"
 log "Installing Grafana Alloy (lab metrics)"

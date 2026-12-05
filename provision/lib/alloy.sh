@@ -60,7 +60,7 @@ ALLOY_LITELLM_ADDR="${ALLOY_LITELLM_ADDR:-127.0.0.1:4000}"
 ALLOY_CURATOR_ADDR="${ALLOY_CURATOR_ADDR:-127.0.0.1:8090}"
 # This box's services whose state is exported. Units that are not installed
 # are simply absent.
-ALLOY_UNITS="${ALLOY_UNITS:-tailscaled docker dnsmasq lab-routing openvpn-client@client-env litellm content-curator herdr-server claude-telegram-bot alloy}"
+ALLOY_UNITS="${ALLOY_UNITS:-tailscaled docker dnsmasq lab-routing openvpn-client@client-env litellm content-curator herdr-server alloy}"
 
 # install_alloy
 #

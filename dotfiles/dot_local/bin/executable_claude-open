@@ -11,12 +11,13 @@
 #
 # Prints the session name on success. Safe to re-run: an existing workspace for
 # the same directory is reported, never restarted, so a live conversation is
-# never destroyed by a second "open" from the phone.
+# never destroyed by a second "open" for the same directory.
 #
 # --session-name exists so that nothing else has to reimplement the path →
-# session mapping. claude-telegram-bot needs it to answer /cc_kill and /cc_ls,
-# and a second copy of the rules drifts from this one (it did: the bot flattened
-# `/` but not `.`, so /cc_kill never found a session for a dotted directory).
+# session mapping. a caller that has to answer "which session is this directory"
+# (listing or killing one) should ask here, and a second copy of the rules drifts from this one (it did: the retired Telegram
+# bot flattened `/` but not `.`, so it never found a session for a dotted
+# directory).
 #
 # Everything this starts lands in the SAME herdr server as claude-main, which is
 # the substantive change from the tmux version. Those were sibling detached
@@ -24,8 +25,7 @@
 # session, so a `claude-attach` shows every phone-started conversation in the
 # sidebar with its live agent state.
 #
-# This is what claude-telegram-bot calls, but it is a normal command — running
-# it by hand over SSH does exactly the same thing, and `claude-attach` joins
+# It is a normal command — running it by hand over SSH does exactly the same thing, and `claude-attach` joins
 # whatever it started.
 #
 # --rex: the same job against the Rex server (provision/lib/rex.sh) instead of
@@ -35,7 +35,7 @@
 # copy would drift from it; it already has once, see --session-name above. Only
 # the calls that talk to the multiplexer differ, and they are fenced into one
 # `if [ "$BACKEND" = rex ]` block. herdr stays the default: nothing changes for
-# the Telegram bot or anyone who does not pass --rex.
+# anyone who does not pass --rex.
 #
 # Under Rex the label is the same path relative to ~/workspace, used for BOTH
 # the session and its one agent block, so `rex capture -s <label> -b <label>`
@@ -78,7 +78,7 @@ done
 RAW="$1"
 
 # ---------------------------------------------------------------------------
-# Path handling. The bot hands this argument straight from a Telegram message,
+# Path handling. Callers (including scripts) hand this argument in as-is,
 # so treat it as untrusted: the only thing this command may ever open is a
 # directory inside $WORKSPACE.
 case "$RAW" in

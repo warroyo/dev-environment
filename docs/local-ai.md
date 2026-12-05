@@ -135,7 +135,7 @@ point is reaching the labs from the phone.
 ```
 
 It writes `~/.secrets/hermes-telegram` (`HERMES_TELEGRAM_*`, so the shells
-that source `~/.secrets/*` keep the Claude bot's `TELEGRAM_BOT_TOKEN`), then
+that source `~/.secrets/*` never clash with the retired Claude bot's `TELEGRAM_BOT_TOKEN`, if its file is still around), then
 `configure_hermes` copies the token and allow-list into `~/.hermes/.env`,
 sets `platforms.telegram.enabled=true` on `lab` only, and installs the
 gateway as a systemd user service (`hermes gateway install`, Hermes owns the
@@ -145,13 +145,14 @@ What a Telegram session can do, and what stops a stranger:
 
 - The allow-list (`TELEGRAM_ALLOWED_USERS`, Will's user id) is the whole gate.
   `unauthorized_dm_behavior: ignore` means strangers get no reply, not
-  Hermes' default pairing code; the same rule as `claude-telegram-bot`.
+  Hermes' default pairing code; the same rule the retired Claude bot used.
 - Approvals come to the chat as buttons, but `approvals.mode=manual` only
   asks for commands Hermes flags as dangerous. Reading `~/.lab.env` is not
   one, so whoever holds the Telegram session can read the lab credentials.
   A lost phone means revoking the bot's token (@BotFather → /revoke).
-- Never the Claude bot's token: Telegram allows one `getUpdates` consumer per
-  token. The setup script refuses it.
+- Never reuse another bot's token: Telegram allows one `getUpdates` consumer
+  per token. The setup script refuses the retired Claude bot's, if its file is
+  still there.
 
 The service is also the profile's shared gateway, so `lab` sessions started
 in herdr panes run their turns in it too, rather than in one the CLI starts

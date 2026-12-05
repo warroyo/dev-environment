@@ -63,7 +63,7 @@ whether claude is idle, working, blocked on a prompt, or done, and exposes that
 over a socket API. That turns three things from guesswork into queries — the
 sidebar showing every session's state at once, `verify-server.sh` asking
 directly whether claude is running rather than walking a pane's process tree,
-and the Telegram bot reporting state instead of a bare "running". tmux is still
+and anything that lists sessions reporting state instead of a bare "running". tmux is still
 installed for ad-hoc use, and `claude-tmux.service` is still on disk but
 disabled, so handing the session back is two `systemctl` commands rather than a
 re-provision.
@@ -103,24 +103,22 @@ through Rex comes later, when Hermes moves. See
   a workspace inside `claude-main`: a named session gets its own server and
   socket, so nothing from that environment appears in the main session's
   sidebar.
-- **Phone → server**: a Telegram bot on the server
-  (`claude-telegram-bot.service`) opens a herdr workspace running
-  `claude --remote-control` in a directory under `~/workspace`; the
-  conversation then happens in the Claude app over Remote Control. This is the
-  one access path that isn't SSH, so it's also the one with a credential that
-  can leak — the bot answers **only** chat ids in an allow-list kept in
-  `~/.secrets/telegram-bot` (written by `provision/telegram-bot-setup.sh`), and
-  drops everything else without replying. It
-  starts and stops sessions; it never relays messages. See
-  [`docs/server-setup.md`](server-setup.md#9-manual-the-telegram-bot-start-sessions-from-your-phone).
-- **Phone → Hermes**: Hermes' own Telegram gateway, a second bot that chats
-  with the `lab` profile directly, always on. Unlike the Claude bot it does
-  relay messages, so the session it gives the phone has the lab profile's
-  reach. Allow-listed to Will, silent to everyone else. See
+- **Phone → server**: Rex for iOS, host `ssh://<user>@ubuntu-home`, with the
+  Tailscale app on the phone. Tailscale SSH shows its browser check in the
+  app (the same 12-hour check as the Macs, which is why the phone needs no
+  key) and then connects. The app's pairing option needs Rex's built-in
+  Tailscale (`rex server tailscale pair`), which is deliberately off. The
+  fallback is Termius + Mosh into herdr (`tput reset; herdr`, see
+  [`docs/herdr-cheatsheet.md`](herdr-cheatsheet.md)). A Telegram bot used to
+  do this job and was retired 2026-12-05: it was the one access path that
+  wasn't SSH, so it was the one with a bearer token that could leak.
+- **Phone → Hermes**: Hermes' own Telegram gateway, a bot that chats
+  with the `lab` profile directly, always on. It relays messages, so the session it gives the phone has the lab
+  profile's reach. Allow-listed to Will, silent to everyone else. See
   [`docs/local-ai.md`](local-ai.md#on-telegram).
-- **Phone → server, Codex**: the same bot under `/cx_`, but the remote-control
-  shape is not the same. Claude Code enables Remote Control per session; Codex
-  has one app-server daemon per machine (`codex-app-server.service`), paired
+- **Phone → server, Codex**: the ChatGPT app, but the remote-control
+  shape is not the same as Claude Code's. Claude Code enables Remote Control
+  per session; Codex has one app-server daemon per machine (`codex-app-server.service`), paired
   once with the ChatGPT app, that every session joins with
   `codex --remote unix://`. So the unit of trust is this host, not a
   conversation, and a session started without that flag is invisible to the app

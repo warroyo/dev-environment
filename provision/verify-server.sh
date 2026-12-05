@@ -390,33 +390,15 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-section "Telegram bot (phone entry point)"
-for s in claude-open codex-open codex-sessions claude-telegram-bot; do
+section "Phone entry commands"
+for s in claude-open codex-open codex-sessions; do
   [ -x "$HOME/.local/bin/$s" ] && ok "$s installed and executable" \
     || bad "$s missing from ~/.local/bin — run chezmoi apply"
 done
-TG_SECRETS="$HOME/.secrets/telegram-bot"
-if [ -r "$TG_SECRETS" ]; then
-  perms="$(stat -c %a "$TG_SECRETS" 2>/dev/null || echo '?')"
-  [ "$perms" = "600" ] && ok "~/.secrets/telegram-bot is 0600" \
-    || bad "~/.secrets/telegram-bot is 0$perms — it holds a bearer token, chmod 600 it"
-  # Without an allow-list every Telegram user who finds the bot could run
-  # claude-open on this box, so an empty value is a real finding, not a nit.
-  if grep -qE '^[[:space:]]*export[[:space:]]+TELEGRAM_ALLOWED_CHAT_IDS=.+' "$TG_SECRETS"; then
-    ok "TELEGRAM_ALLOWED_CHAT_IDS is set"
-  else
-    bad "TELEGRAM_ALLOWED_CHAT_IDS is empty or missing — the bot would accept"
-    bad "  commands from anyone who messages it"
-  fi
-  systemctl is-enabled --quiet claude-telegram-bot.service 2>/dev/null \
-    && ok "claude-telegram-bot.service enabled (starts on boot)" \
-    || bad "claude-telegram-bot.service NOT enabled — re-run server-bootstrap.sh"
-  systemctl is-active --quiet claude-telegram-bot.service 2>/dev/null \
-    && ok "claude-telegram-bot.service active" \
-    || bad "claude-telegram-bot.service not active — check: journalctl -u claude-telegram-bot"
-else
-  warn "no ~/.secrets/telegram-bot — the phone entry point is not configured"
-  warn "  (expected if unused; see docs/server-setup.md)"
+# The Telegram bot is retired (server-bootstrap.sh removes the unit). A unit
+# still on disk means the bootstrap has not run since.
+if [ -e /etc/systemd/system/claude-telegram-bot.service ]; then
+  bad "claude-telegram-bot.service still installed — re-run server-bootstrap.sh"
 fi
 
 # ---------------------------------------------------------------------------
@@ -676,10 +658,10 @@ if [ "$vault_tooling_ok" -eq 1 ]; then
   fi
 fi
 
-# Must be under ~/workspace specifically: that is where claude-telegram-bot
-# resolves /cc_open <dir>, which is the phone entry point to the whole flow.
+# Must be under ~/workspace specifically: that is where claude-open resolves
+# <dir>, which is how a session on this repo is started.
 if [ -d "$HOME/workspace/warroyo-blog/.git" ]; then
-  ok "~/workspace/warroyo-blog cloned (reachable as /cc_open warroyo-blog)"
+  ok "~/workspace/warroyo-blog cloned (reachable as claude-open warroyo-blog)"
   [ -f "$HOME/workspace/warroyo-blog/.claude/commands/post-scaffold.md" ] \
     && ok "blog repo carries its own /post-scaffold + /post-ship" \
     || warn "blog repo has no .claude/commands — pull the latest main"

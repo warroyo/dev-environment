@@ -56,12 +56,10 @@ if [ "$ROLE" = "server" ]; then expect_present .local/bin/claude-session
 else expect_absent .local/bin/claude-session; fi
 
 # Same rule, same reason: claude-open starts a session running claude here, and
-# claude-telegram-bot is the phone entry point that calls it. Both are
-# server-only — a bot token on a laptop would be attack surface with nothing to
-# gain, since that laptop has no Claude Code to open.
-for f in .local/bin/claude-open .local/bin/claude-telegram-bot; do
-  if [ "$ROLE" = "server" ]; then expect_present "$f"; else expect_absent "$f"; fi
-done
+# it is server-only, since a client has no Claude Code to open. The retired
+# claude-telegram-bot must be gone everywhere (dotfiles/.chezmoiremove).
+if [ "$ROLE" = "server" ]; then expect_present .local/bin/claude-open; else expect_absent .local/bin/claude-open; fi
+expect_absent .local/bin/claude-telegram-bot
 
 # Rex (trial, beside herdr): the Rex config exists only where a Rex server
 # does. The Macs run the Rex app, which has its own config, so a managed
