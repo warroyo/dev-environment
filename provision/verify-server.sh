@@ -365,13 +365,18 @@ else
   if ! systemctl --user show-environment >/dev/null 2>&1; then
     warn "no systemd user manager reachable — cannot check the Rex user service"
   else
-    # rex.socket is what `rex server install` enables; rex.service is started on
-    # the first connection or by bootstrap, so enabled-ness lives on the socket.
+    # rex.socket is what `rex server install` enables, and on its own it only
+    # listens: rex.service (and so claude-main, via its ExecStartPost) starts on
+    # the first client connection, NOT at boot. rex-wake.service, ours, makes
+    # that first connection at boot; without it claude-main waits for a client.
     systemctl --user is-enabled --quiet rex.socket 2>/dev/null \
       && ok "rex.socket enabled (user unit, starts on boot)" \
       || warn "rex.socket NOT enabled — run server-bootstrap.sh (or: rex server install)"
     systemctl --user is-active --quiet rex.service 2>/dev/null \
       && ok "rex.service active" || warn "rex.service not active"
+    systemctl --user is-enabled --quiet rex-wake.service 2>/dev/null \
+      && ok "rex-wake.service enabled (claude-main comes up at boot)" \
+      || warn "rex-wake.service NOT enabled — claude-main will not exist after a reboot until a client connects; run server-bootstrap.sh"
   fi
   [ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null)" = "yes" ] \
     && ok "linger enabled (Rex sessions survive logout)" \

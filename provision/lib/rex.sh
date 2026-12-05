@@ -303,10 +303,55 @@ EOF
   fi
   rm -f "$tmp"
 
+  # --- rex-wake.service ------------------------------------------------------
+  # `rex server install` enables rex.socket ONLY. After a reboot the socket
+  # listens but rex.service, and with it the ExecStartPost above that creates
+  # claude-main and lets Claude resume, does not run until some client connects.
+  # herdr-server.service starts at boot unconditionally, so without this Rex
+  # would not match it. We cannot enable rex.service ourselves without editing
+  # Superlogical's units, so this small one-shot of OUR own connects to the
+  # socket at login/boot: socket activation starts rex.service, whose
+  # ExecStartPost then runs rex-main-session.
+  #
+  # It deliberately does NOT run rex-main-session itself. That would race the
+  # ExecStartPost and could create two `main` blocks.
+  #
+  # `rex server status` is the connection. REX_AUTOSTART=0 so that it can only
+  # reach the systemd-owned socket and never spawn a server of its own with this
+  # unit's environment. The binary path is resolved when the unit is rendered
+  # (the .deb installs /usr/bin/rex).
+  tmp="$(mktemp)"
+  cat >"$tmp" <<EOF
+# Managed by dev-environment/provision/lib/rex.sh — do not edit by hand.
+[Unit]
+Description=Wake the Rex server at boot (connects to rex.socket)
+Requires=rex.socket
+After=rex.socket
+
+[Service]
+Type=oneshot
+Environment=REX_AUTOSTART=0
+ExecStart=$(command -v rex) server status
+
+[Install]
+WantedBy=default.target
+EOF
+  if _rex_install_file "$HOME/.config/systemd/user/rex-wake.service" 0644 "$tmp"; then
+    log "Wrote rex-wake.service"
+  else
+    log "rex-wake.service already up to date"
+  fi
+  rm -f "$tmp"
+
   systemctl --user daemon-reload
   after="$(systemctl --user cat rex.service rex.socket 2>/dev/null | sha256sum)"
   [ "$before" = "$after" ] || changed=1
   systemctl --user reset-failed rex.service 2>/dev/null || true
+  # Enabled, not started: starting it would only connect to a socket that the
+  # block below is about to bring up anyway. It does not count toward `changed`:
+  # nothing about it needs a server restart.
+  systemctl --user enable rex-wake.service >/dev/null 2>&1 || \
+    log "WARNING: could not enable rex-wake.service — claude-main will not appear at boot until a client connects."
 
   # --- start / restart -------------------------------------------------------
   # Restarting ends every program in every session (they are restored, and only

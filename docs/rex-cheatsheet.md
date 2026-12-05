@@ -13,6 +13,7 @@ what the docs say plus what this repo sets up, nothing more.
 |---|---|
 | Server | `rex.service` + `rex.socket`, a systemd **user** unit on ubuntu-home, written by `rex server install`; lingering keeps it up with nobody logged in |
 | Package | `rex` from Superlogical's apt repo, pinned and held (`REX_VERSION` in `provision/lib/rex.sh`) |
+| Boot wake-up | `rex-wake.service`, ours: `rex server install` enables only `rex.socket`, so this connects to it at boot, which starts `rex.service` and (via its `ExecStartPost`) creates `claude-main` |
 | Our changes to the unit | a drop-in, `~/.config/systemd/user/rex.service.d/10-dev-environment.conf` |
 | Config | `~/.config/rex/init.lua` (chezmoi, server only) |
 | State and snapshots | `~/.local/state/rex` (saved command lines are plain text: nothing secret on an agent's command line) |
