@@ -391,3 +391,37 @@ EOF
     log "WARNING: 'rex skill setup' failed — agents will not know they are in Rex."
   log "NOTE: approve the Rex hook once inside Codex with /hooks."
 }
+
+# ensure_rex_host [label] [endpoint]
+#
+# Client side (the Macs): saves the server as a Rex host, so Rex for Mac lists
+# it without anyone typing Add Remote Host. Sourced by the client bootstraps;
+# nothing above runs on a Mac, this file only defines functions.
+#
+# The endpoint is `ssh://claude-server`, not an address, on purpose: ssh
+# resolves the name through ~/.ssh/config, which is where the LAN-first Match
+# block (personal role) and the work laptop's ~/.ssh/config.local entry already
+# decide LAN versus tailnet versus OpenVPN. One place decides the route, and Rex
+# and claude-attach follow it alike.
+#
+# `rex hosts add` writes to the user's Rex "home", which on a Mac is the app's
+# own local server, so this needs the app installed and is safe to repeat: an
+# existing host with the same label (case-insensitive, as Rex compares them) is
+# left alone rather than changed.
+# UNVERIFIED: that Rex for Mac shows hosts added through the CLI in its list.
+ensure_rex_host() {
+  local label="${1:-ubuntu-home}" endpoint="${2:-ssh://claude-server}"
+  if ! command -v rex >/dev/null 2>&1; then
+    echo "  NOTE: rex CLI not on PATH yet — add the host by hand: Add Remote Host, ${endpoint}"
+    return 0
+  fi
+  if rex hosts list 2>/dev/null | grep -qiwF -- "$label"; then
+    echo "  Rex host ${label} already saved"
+    return 0
+  fi
+  if rex hosts add "$label" "$endpoint"; then
+    echo "  saved Rex host ${label} (${endpoint})"
+  else
+    echo "  WARNING: could not save the Rex host — add it by hand: Add Remote Host, ${endpoint}"
+  fi
+}
