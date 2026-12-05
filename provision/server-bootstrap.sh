@@ -985,6 +985,8 @@ fi  # CLIENT_LAB: split DNS
 # the ~/.tmux.conf that chezmoi writes here.
 # shellcheck source=lib/herdr.sh
 source "${SCRIPT_DIR}/lib/herdr.sh"
+# shellcheck source=lib/rex.sh
+source "${SCRIPT_DIR}/lib/rex.sh"
 # shellcheck source=lib/chezmoi-apply.sh
 source "${SCRIPT_DIR}/lib/chezmoi-apply.sh"
 # shellcheck source=lib/repos.sh
@@ -1139,6 +1141,18 @@ $SUDO systemctl disable claude-tmux.service >/dev/null 2>&1 || true
 # workspace and starts claude in it.
 log "Installing herdr and the persistent session"
 install_herdr_service
+
+# ---------------------------------------------------------------------------
+# Superlogical Rex, beside herdr for the trial. Entirely separate from the
+# herdr unit above (a systemd USER service, its own socket and state), so
+# neither can affect the other. After the chezmoi apply, because the service
+# runs ~/.local/bin/rex-main-session. Not fatal: Rex is on trial and the
+# machine works without it, so a failure here warns and the rest of the
+# bootstrap carries on.
+log "Installing Rex (trial, beside herdr)"
+if ! { ensure_rex_server && install_rex_service; }; then
+  log "WARNING: Rex was not fully set up — herdr and everything else are unaffected."
+fi
 
 # ---------------------------------------------------------------------------
 # The Codex app-server daemon: one daemon per machine, holding every Codex
