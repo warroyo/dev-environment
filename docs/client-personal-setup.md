@@ -199,6 +199,27 @@ you: there is no Rex `claude-main` (that stays on herdr). See
 Not yet verified from this repo: that the app honours the `Match exec` probe
 (the docs say it runs the system `ssh` with your normal config).
 
+## Rex for iOS
+
+The phone connects straight to the server with Rex for iOS (Superlogical
+Rex). No bot and no key on the phone: Tailscale SSH authorizes it, with the
+same 12-hour browser check as the Macs.
+
+1. Install the Tailscale app on the phone and turn it on.
+2. In Rex, add a host by hand: `ssh://<user>@ubuntu-home` (your login name, as
+   in section 2b, and the tailnet name).
+3. Connect. Tailscale shows its browser check in the app. Approve it and the
+   connection goes through.
+4. Pick a session or create one. `claude-open --rex <dir>` on the server makes
+   one per project too.
+
+The app also offers a pairing option. It needs Rex's built-in Tailscale
+(`rex server tailscale pair`), which is deliberately off on the server: it
+would skip the 12-hour check this host keeps on purpose. Add the host by hand.
+
+If the app is broken, the fallback is Termius + Mosh into herdr
+([herdr-cheatsheet.md](herdr-cheatsheet.md)).
+
 ## Primary surface
 
 Ghostty + herdr (via `claude-attach`) is the primary surface for actually

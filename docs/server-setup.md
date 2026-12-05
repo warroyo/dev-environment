@@ -410,173 +410,49 @@ activation** (this is what changed in 22.10). If that happens, the old
 script detects the new mechanism and configures `ssh.socket` instead. Always
 verify with `sudo ss -tlnp | grep :22` rather than trusting `sshd -T`.
 
-## 9. Manual: the Telegram bot (start sessions from your phone)
+## 9. Phone access, and the retired Telegram bot
 
-Optional. It exists so a phone can say "open Claude Code in
-`~/workspace/whatever`" without SSH: the bot opens a herdr workspace running
-`claude --remote-control`, and the conversation then happens in the
-Claude app over Remote Control. The bot itself never relays messages — it
-starts, lists and stops sessions, nothing else. That's the whole design
-decision: Remote Control already gives the real session (tools, permission
-prompts, full output), so a chat-shaped reimplementation would only be worse.
+The phone connects to the server directly now: Rex for iOS over Tailscale SSH,
+set up in [`client-personal-setup.md`](client-personal-setup.md#rex-for-ios).
+Termius + Mosh into herdr stays as the fallback
+([`herdr-cheatsheet.md`](herdr-cheatsheet.md)). Nothing on the server is
+specific to the phone.
 
-It does the same for Codex under the `/cx_` prefix, with the ChatGPT app in
-place of the Claude app — see section 10 for the pairing that makes those
-sessions visible.
+The Telegram bot (`claude-telegram-bot`) that used to open Claude Code and
+Codex sessions from the phone is retired, because a native client does the job
+without a bot token to guard. The next `server-bootstrap.sh` run stops and
+disables `claude-telegram-bot.service` and deletes the unit, and the next
+`chezmoi apply` removes `~/.local/bin/claude-telegram-bot`
+(`dotfiles/.chezmoiremove`). The bootstrap never deletes
+`~/.secrets/telegram-bot`: if it is still there it prints a NOTE. Revoke the
+token with [@BotFather](https://t.me/BotFather) (`/revoke`), then delete the
+file by hand. The Hermes bot is a different bot with its own secrets file; see
+[`local-ai.md`](local-ai.md#on-telegram).
 
-**In the app:** message [@BotFather](https://t.me/BotFather) → `/newbot`,
-follow the prompts, keep the token. The username must end in `bot`. Then open
-`t.me/<username>` and press Start — a bot cannot message you first, so with no
-message from you there is no chat id for anything to find.
+### `claude-open` and `codex-open`
 
-**On the server**, everything else is one command:
+Both are normal commands, and `ssh claude-server claude-open foo` is how a
+session on a directory gets started from any client.
+[`claude-open`](../dotfiles/dot_local/bin/executable_claude-open) opens a herdr
+workspace running `claude --remote-control` in a directory under
+`~/workspace` (`--rex` does the same in Rex), labelled with the directory's
+path relative to `~/workspace`. The same directory always maps to the same
+label, so opening one that is already running reports it rather than
+restarting it, and a second call can never destroy a live conversation.
+`claude-open --session-name <dir>` prints that mapping without creating
+anything, so nothing else has to reimplement it.
 
-```sh
-TELEGRAM_BOT_TOKEN=123456:ABC... ./provision/telegram-bot-setup.sh
-```
+It takes the same trust-prompt precaution as the server bootstrap
+([above](#where-the-session-starts-and-why-it-stays-alive)): a directory
+Claude Code has never seen would otherwise stop on an interactive "do you
+trust this folder?" that nobody is there to answer. It also refuses anything
+outside `~/workspace`, including via symlink, because the argument is treated
+as untrusted.
 
-It checks the token against `getMe`, long-polls until your message arrives and
-shows the chat id(s) it saw, asks you to confirm the allow-list, writes
-`~/.secrets/telegram-bot` at `0600`, then enables and restarts the unit. Pass
-the ids yourself with `TELEGRAM_ALLOWED_CHAT_IDS="123456789"` to skip the
-polling. Re-run it to rotate the token or add an id; the old file is kept as
-`~/.secrets/telegram-bot.bak`.
-
-The token comes from the environment, not an argument, so it stays out of `ps`
-and — if you prefix the command with a space — out of shell history. Leave it
-unset and the script asks for it with echo off.
-
-Two things the script handles that are easy to get wrong by hand: only one
-client may long-poll a token at a time, so it stops the running bot first and
-starts it again afterwards (otherwise `getUpdates` returns nothing or a 409
-`Conflict`), and a webhook left set on the bot disables `getUpdates` entirely,
-so it clears one if it finds one.
-
-Optional, for command autocomplete in the app: BotFather → `/setcommands` →
-pick the bot → paste (BotFather wants them **without** the leading slash):
-
-```
-cc_ls - directories in ~/workspace
-cc_open - start Claude Code in a directory
-cc_sessions - what is running now
-cc_kill - stop a session
-cx_ls - directories in ~/workspace
-cx_open - start Codex in a directory
-cx_sessions - what Codex sessions are running
-cx_kill - stop a Codex session
-help - all commands
-```
-
-If the unit does not exist yet — a first-ever setup, before the bootstrap has
-run — the script writes the secrets file and says so; run
-`./provision/server-bootstrap.sh` afterwards to create and enable it.
-
-The bootstrap script writes the unit whether or not that file exists, but only
-**enables** it once it does — an unconfigured bot would fail on start and
-`Restart=always` would turn that into a permanent restart loop in the journal.
-
-**The allow-list is the entire security model.** A bot token is a bearer
-credential: anyone who learns it can message the bot, and Telegram has no
-concept of a private bot. Messages from a chat id that isn't listed are dropped
-with no reply — so a stranger who finds the bot can't even confirm it's live,
-let alone run `claude-open` on this box. `verify-server.sh` fails if that
-variable is empty. Treat losing the token as "someone can open Claude Code
-sessions in `~/workspace`" and rotate it via BotFather.
-
-**Commands.** They're namespaced by family — this bot is the phone entry point
-to the server, not a Claude-only bot, so `/open` and `/ls` would be the wrong
-names to burn on the first family that wanted them. Telegram command names
-allow only `a-z`, `0-9` and `_`, hence `cc_`.
-
-| Command | Does |
-|---|---|
-| `/cc_ls` | directories in `~/workspace`, marked if a session is running |
-| `/cc_open <dir>` | start Claude Code there with Remote Control on; creates the directory if missing |
-| `/cc_sessions` | what's running now, each directory with its session name |
-| `/cc_kill <dir>` | stop a session (its conversation is gone); takes a `cc-…` name too |
-| `/cx_ls` | same as `/cc_ls`, marked with running **Codex** sessions |
-| `/cx_open <dir>` | start Codex there, attached to the app-server daemon; creates the directory if missing |
-| `/cx_sessions` | Codex sessions running now |
-| `/cx_kill <dir>` | stop a Codex session |
-| `/help` | all families (global, unprefixed) |
-
-The two families never see each other's sessions: `codex-open` labels its
-herdr workspaces `codex:<dir>` and the bot filters on that prefix, so
-`/cc_kill foo` cannot close the Codex session in `foo` (or the reverse), and
-`/cc_ls` does not report `foo` as running because Codex is up in it.
-
-Adding a family later means new handlers plus two lines — one in the
-dispatcher's `case`, one in `bot_help` — and nothing existing gets renamed.
-
-The `/cc_open` reply carries the session's `https://claude.ai/code/session_…`
-link, so it's one tap from Telegram into the live session. That link is
-scraped out of the Remote Control banner in the pane — there's no file or flag
-that reports it — with `herdr pane read --lines 500`, because Claude Code
-redraws as it works and the banner scrolls out of view within a minute or two.
-If the scrape comes up empty the reply falls back to naming the session, which
-is still findable in the app's Remote Control list.
-
-The scrape strips indentation and joins the lines before matching, and that is
-load-bearing rather than tidying: Claude Code hard-wraps that banner at the
-pane's width, so the URL arrives split across two lines and a plain `grep`
-returns a **truncated** link that looks perfectly valid. The tmux version got
-away without this because a detached tmux session defaults to 80 columns and
-the URL happened to fit.
-
-Each session is a herdr **workspace** in the same server as `claude-main`,
-labelled with the directory's path relative to `~/workspace`. That is the
-substantive gain over tmux: these used to be sibling detached sessions you
-could only visit one at a time, so phone-started work was invisible while you
-were attached elsewhere. Now one `claude-attach` shows every one of them in the
-sidebar with its live agent state.
-
-The same directory always maps to the same label, which is what makes
-`/cc_open` idempotent. Opening a directory that's already running reports it
-rather than restarting, so a second tap from the phone can never destroy a live
-conversation.
-
-herdr labels are free text, so the mapping is the identity function — `a/b` is
-`a/b`. Under tmux it could not be: tmux won't take `/`, `.` or `:` in a session
-name, so paths were flattened to `-`, and that flattening was lossy in a
-dangerous rather than ugly way — `a/b`, `a.b` and `a-b` all became `cc-a-b`, so
-opening one would report another as already running and hand the phone a
-session in the wrong directory, and `/cc_kill a-b` would kill whichever got
-there first. The six-character path digest that defended against that is gone
-with the problem.
-
-One place the flattening survives: herdr **agent** names are constrained to
-`[a-z][a-z0-9_-]{0,31}`, so `claude-open` still derives a sanitised name with a
-digest for the agent itself. Nothing ever looks a session up by agent name — the
-workspace label and the pane's cwd are what get matched — so a collision there
-would cost nothing but a confusing label.
-
-Only `claude-open` knows that mapping, and `claude-open --session-name <dir>`
-prints it without creating or starting anything. The bot calls that for
-`/cc_kill` and never derives a name itself — it used to, flattening `/` but
-not `.`, which meant a directory with a dot in its name could be opened but
-never killed. It still asks rather than assuming even now that the mapping is
-trivial, because `claude-open` also does the path validation, so a hostile
-argument from Telegram is rejected there instead of reaching herdr.
-
-`/cc_ls` doesn't derive names at all: it marks a directory as running by
-comparing each session's working directory, which is also how sessions on
-nested paths show up in a listing that otherwise walks one level. Both `/cc_ls`
-and `/cc_sessions` now report the agent's state — `idle`, `working`, `blocked`,
-`done` — instead of a bare "running", which is the question you actually have
-when checking on something from a phone. `claude-main` is filtered out of both:
-it is not the bot's to list or to kill.
-
-[`claude-open`](../dotfiles/dot_local/bin/executable_claude-open) is a normal
-command, not bot-only plumbing — `ssh claude-server claude-open foo` does the
-same thing. It takes the same trust-prompt precaution as the server bootstrap
-([above](#where-the-session-starts-and-why-it-stays-alive)):
-a directory Claude Code has never seen would otherwise stop on an interactive
-"do you trust this folder?" that nobody is there to answer. It also refuses
-anything outside `~/workspace`, including via symlink, because its argument
-comes straight from a Telegram message.
-
-Watch it work with `journalctl -u claude-telegram-bot -f`. Unauthorized
-attempts are logged there with their chat id.
+herdr agent names are constrained to `[a-z][a-z0-9_-]{0,31}`, so `claude-open`
+derives a sanitised name with a digest for the agent itself. Nothing looks a
+session up by agent name (the workspace label and the pane's cwd are what get
+matched), so a collision there would cost nothing but a confusing label.
 
 ## 10. Manual: Codex from the ChatGPT app (pair this machine once)
 
@@ -600,8 +476,7 @@ and the ChatGPT app talks to the daemon rather than to any one session.
 codex remote-control pair      # prints a short-lived code
 ```
 
-Enter that code in the ChatGPT app. After that, `/cx_open <dir>` from Telegram
-— or `codex-open <dir>` over SSH, or a plain `codex --remote unix://` in any
+Enter that code in the ChatGPT app. After that, `codex-open <dir>` over SSH, or a plain `codex --remote unix://` in any
 directory — shows up in the app's list.
 
 **From a herdr pane on the server**, two shortcuts (`70_codex.sh`, server-only
@@ -610,7 +485,7 @@ because they run Codex locally):
 | Alias | Runs | Gives you |
 |---|---|---|
 | `cx` | `codex --remote unix:// --cd "$PWD"` | Codex in the pane you are standing in |
-| `cxo <dir>` | `codex-open <dir>` | a new herdr workspace with Codex in it, same as `/cx_open` |
+| `cxo <dir>` | `codex-open <dir>` | a new herdr workspace with Codex in it |
 | `cxs [query]` | `codex-sessions` | saved conversations, newest first, with ids |
 | `cxrm [query]` | `codex-sessions --delete` | delete them (fzf picker with no query) |
 
@@ -618,7 +493,7 @@ because they run Codex locally):
 threads, not of processes, so a freshly started session — however correctly
 attached — is invisible until you type the first prompt into it. From the
 phone that reads exactly like pairing is broken. Send anything from the pane
-(or from Telegram's `/cx_open` then a prompt in the pane) and it shows up.
+(from `codex-open` or a pane) and it shows up.
 
 **`--remote unix://` is the whole trick, and its absence is silent.** A plain
 `codex` runs its own app-server in-process and talks to OpenAI directly: it
@@ -635,7 +510,7 @@ hand.
 ### Detaching is not stopping
 
 A `--remote` session runs inside the daemon; the TUI is a view of it. So
-`ctrl+c` (and closing the pane, and `/cx_kill`) **detaches** — Codex says so
+`ctrl+c` (and closing the pane) **detaches** — Codex says so
 itself:
 
 ```
@@ -681,8 +556,7 @@ an idle session, which reads as "the key does not work". Prefer `codex delete`
 over either key: same outcome, no dependence on which binding won.
 
 This is the opposite of Claude Code here, where the session runs in the pane
-and closing the workspace ends it — which is why `/cc_kill` and `/cx_kill` say
-different things.
+and closing the workspace ends it.
 
 ### When the app sees nothing
 

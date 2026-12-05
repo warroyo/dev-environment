@@ -53,8 +53,8 @@ publish.
 log, image placeholders, and one-line TODO stubs. It writes no sentences.
 
 Step 5 is you talking. Open a session on the blog repo from the phone —
-`/cc_open warroyo-blog` in Telegram, then the Remote Control link into the
-Claude app — read a stub, say the paragraph. The rule in the blog repo's
+`claude-open warroyo-blog` over SSH from Rex for iOS, then the Remote Control
+link into the Claude app — read a stub, say the paragraph. The rule in the blog repo's
 `.claude/blog-style.md` is that your words go in as you said them, with
 transcription artifacts fixed and nothing else touched. If a sentence is
 unclear it gets a question, not a repair.

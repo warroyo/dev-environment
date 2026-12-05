@@ -27,7 +27,8 @@ what the docs say plus what this repo sets up, nothing more.
 |---|---|
 | Mac (personal or work) | Rex for Mac, **Add Remote Host**, `ssh://claude-server`. See [personal](client-personal-setup.md#rex-for-mac) and [work](client-work-setup.md#rex-for-mac) setup. |
 | The server, in a shell | `rex ls`, `rex capture`, ... (no Rex terminal client exists on Linux) |
-| iPhone, EliteBook | not yet: they stay on herdr |
+| iPhone | Rex for iOS, host `ssh://<user>@ubuntu-home`, Tailscale app on. See [personal setup](client-personal-setup.md#rex-for-ios). |
+| EliteBook | not yet: it stays on herdr |
 
 There is no Linux or terminal client. If the Mac app is broken, the way into a
 session is herdr or tmux, which is why both stay installed.
