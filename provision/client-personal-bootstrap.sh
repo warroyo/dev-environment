@@ -63,7 +63,8 @@ ensure_herdr
 # not touch the rule below.
 log "Installing Rex for Mac"
 ensure_cask rex-app Rex.app
-# The server as a saved Rex host, routed by ~/.ssh/config (see lib/rex.sh).
+# The server as a saved host for the rex CLI (the app still needs Add Remote
+# Host once; see lib/rex.sh). Routed by ~/.ssh/config.
 ensure_rex_host ubuntu-home ssh://claude-server
 
 # Kubernetes tooling, matching what server-bootstrap.sh installs by hand there
