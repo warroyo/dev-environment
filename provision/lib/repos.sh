@@ -18,7 +18,7 @@
 # Why this exists at all: ~/workspace was previously just a directory the herdr
 # session started in, and whatever repos lived under it were cloned by hand on
 # each machine. That made the blog writing flow un-reproducible — /post-ideas
-# reads ~/second-brain and claude-telegram-bot opens dirs under ~/workspace, so both
+# reads ~/second-brain and claude-open opens dirs under ~/workspace, so both
 # of those repos are load-bearing infrastructure, not incidental checkouts.
 
 # ensure_repo <url> <dest>
@@ -116,7 +116,7 @@ update_repo_if_clean() {
 # (SKILL.md at the top level). A symlink rather than cloning straight into
 # ~/.claude/skills, so the checkout lives under ~/workspace where it can be
 # opened and edited like any other repo — including from the phone with
-# /cc_open — and edits are live in Claude Code without a copy step.
+# Rex — and edits are live in Claude Code without a copy step.
 #
 # Replaces a symlink that points elsewhere; never replaces a real directory.
 link_skill() {
@@ -238,8 +238,8 @@ link_vault_tooling() {
 #                  /log-session and second-brain skills and their scripts,
 #                  linked into place by link_vault_tooling.
 #   warroyo-blog   PUBLIC. The Hugo site. Must live under ~/workspace
-#                  specifically, because that is where claude-telegram-bot
-#                  resolves /cc_open <dir> — the phone entry point to the flow.
+#                  specifically, because that is where claude-open
+#                  resolves <dir>.
 #   will-prose     PRIVATE. The Claude Code skill for writing in the blog's
 #                  voice. Unlike the other two it is pulled on every run (see
 #                  update_repo_if_clean) and linked into ~/.claude/skills.

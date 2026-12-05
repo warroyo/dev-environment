@@ -14,7 +14,7 @@
 #
 # Re-runnable: run it again to pair another device, or after a `codex logout`.
 # Pairing is per MACHINE, not per session — once this succeeds, every session
-# started here (by codex-open, by the Telegram bot's /cx_open, or by hand with
+# started here (by codex-open or by hand with
 # `codex --remote unix://`) shows up in the app with nothing else to do.
 set -euo pipefail
 
@@ -109,6 +109,5 @@ info "Enter that code in the ChatGPT app to pair $(hostname -s)."
 info "It is short-lived — re-run this script if it expires before you get there."
 printf '\n'
 info "After pairing, start a session any of these ways and it appears in the app:"
-info "  Telegram   /cx_open <dir>"
 info "  SSH        codex-open <dir>      (alias: cxo)"
 info "  in a pane  codex --remote unix:// --cd \"\$PWD\"   (alias: cx)"

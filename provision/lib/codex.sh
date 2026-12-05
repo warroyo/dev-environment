@@ -222,7 +222,7 @@ RemainAfterExit=yes
 User=${USER}
 WorkingDirectory=${HOME}
 Environment=HOME=${HOME}
-# Same PATH reasoning as herdr-server.service and claude-telegram-bot.service:
+# Same PATH reasoning as herdr-server.service:
 # systemd's default omits ~/.local/bin, where the codex shim lives.
 Environment=PATH=${HOME}/.local/bin:${HOME}/.krew/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Wait for the boot-time clock step to happen BEFORE the daemon records its
