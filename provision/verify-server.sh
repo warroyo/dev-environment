@@ -343,6 +343,62 @@ PYEOF
 fi
 
 # ---------------------------------------------------------------------------
+# Rex runs beside herdr as a trial (docs/rex-cheatsheet.md), so everything here
+# WARNs instead of FAILing: a broken trial must not turn the health check red
+# for a machine whose real session server, herdr, is fine.
+section "Rex (trial, beside herdr)"
+if ! command -v rex >/dev/null 2>&1; then
+  warn "rex not installed — run server-bootstrap.sh"
+else
+  # REX_AUTOSTART=0 on every call: this script is read-only, and a bare rex
+  # command would otherwise START a personal server (with this shell's
+  # environment, outside systemd) just to answer the question.
+  export REX_AUTOSTART=0
+  if [ "$(rex -v 2>/dev/null | grep -cF '(R)?ex')" -gt 0 ]; then
+    warn "'rex' is Ubuntu's unrelated Perl package, not Superlogical Rex — see 'apt-cache policy rex'"
+  else
+    ok "rex installed ($(rex version 2>/dev/null | head -n1))"
+  fi
+  # The unit is a USER unit, so this needs the user manager's bus; over ssh and
+  # with linger it is there, and without it the answer would be misleading.
+  export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+  if ! systemctl --user show-environment >/dev/null 2>&1; then
+    warn "no systemd user manager reachable — cannot check the Rex user service"
+  else
+    # rex.socket is what `rex server install` enables; rex.service is started on
+    # the first connection or by bootstrap, so enabled-ness lives on the socket.
+    systemctl --user is-enabled --quiet rex.socket 2>/dev/null \
+      && ok "rex.socket enabled (user unit, starts on boot)" \
+      || warn "rex.socket NOT enabled — run server-bootstrap.sh (or: rex server install)"
+    systemctl --user is-active --quiet rex.service 2>/dev/null \
+      && ok "rex.service active" || warn "rex.service not active"
+  fi
+  [ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null)" = "yes" ] \
+    && ok "linger enabled (Rex sessions survive logout)" \
+    || warn "linger is off — Rex sessions will end when the last login does: loginctl enable-linger $USER"
+
+  if ! rex server status >/dev/null 2>&1; then
+    warn "the Rex server is not answering — systemctl --user start rex.service"
+  else
+    ok "Rex server responding"
+    if SESSIONS_JSON="$(rex ls --json 2>/dev/null)" && printf '%s' "$SESSIONS_JSON" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+sys.exit(0 if any(s.get("label") == "claude-main" for s in d.get("sessions", [])) else 1)
+' 2>/dev/null; then
+      ok "session 'claude-main' exists"
+      if rex block inspect -s claude-main -b main >/dev/null 2>&1; then
+        ok "block 'main' exists in claude-main"
+      else
+        warn "claude-main has no block 'main' — run rex-main-session"
+      fi
+    else
+      warn "session 'claude-main' does not exist — run rex-main-session"
+    fi
+  fi
+fi
+
+# ---------------------------------------------------------------------------
 section "Telegram bot (phone entry point)"
 for s in claude-open codex-open codex-sessions claude-telegram-bot; do
   [ -x "$HOME/.local/bin/$s" ] && ok "$s installed and executable" \
