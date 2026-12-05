@@ -353,15 +353,53 @@ fi
 # Terraform — via HashiCorp's apt repo, same pattern as eza's: add the repo
 # once, then let apt track and patch it like everything else installed this
 # way (Docker, Tailscale, Node.js).
+#
+# The signing key is refreshed on EVERY run, not only on first install.
+# HashiCorp rotated it on 2026-09-10 (status.hashicorp.com incident
+# 01M25QV97NFJ5AS3NQFCFRC98S), and a keyring written once at install time then
+# made every `apt update` warn "NO_PUBKEY FC9CA96ACA026560" while terraform
+# quietly stopped getting updates. The fingerprint is pinned, the same way
+# lib/rex.sh pins Rex's: a key that does not match stops here instead of being
+# trusted. It is the one published in HashiCorp's official packaging guide and
+# on hashicorp.com/en/trust/security; when they rotate again, check the new one
+# there and update this line.
+HASHICORP_KEY_FPR="D55C0D1AC78A8D8126CB631CFC9CA96ACA026560"
+HASHICORP_KEYRING="/etc/apt/keyrings/hashicorp-archive-keyring.gpg"
 log "Installing Terraform"
+hc_key_changed=0
+hc_tmp="$(mktemp -d)"
+if wget -qO "$hc_tmp/key.asc" https://apt.releases.hashicorp.com/gpg; then
+  hc_fprs="$(gpg --show-keys --with-colons "$hc_tmp/key.asc" 2>/dev/null \
+    | awk -F: '/^pub:/ {p=1; next} /^sub:/ {p=0} p && /^fpr:/ {print $10}')"
+  if printf '%s\n' "$hc_fprs" | grep -qx "$HASHICORP_KEY_FPR"; then
+    gpg --dearmor -o "$hc_tmp/keyring.gpg" <"$hc_tmp/key.asc"
+    if ! $SUDO cmp -s "$hc_tmp/keyring.gpg" "$HASHICORP_KEYRING" 2>/dev/null; then
+      $SUDO mkdir -p /etc/apt/keyrings
+      $SUDO install -m 0644 "$hc_tmp/keyring.gpg" "$HASHICORP_KEYRING"
+      log "  HashiCorp apt key updated (${HASHICORP_KEY_FPR})"
+      hc_key_changed=1
+    fi
+  else
+    log "  WARNING: HashiCorp's apt key does not match the pinned fingerprint ${HASHICORP_KEY_FPR}."
+    log "    Not trusting it. If they rotated again, verify the new one on hashicorp.com and update HASHICORP_KEY_FPR."
+  fi
+else
+  log "  WARNING: could not download HashiCorp's apt key — keeping the current keyring."
+fi
+rm -rf "$hc_tmp"
+hc_list="deb [signed-by=${HASHICORP_KEYRING}] https://apt.releases.hashicorp.com $(lsb_release -cs) main"
+if [ "$(cat /etc/apt/sources.list.d/hashicorp.list 2>/dev/null)" != "$hc_list" ]; then
+  echo "$hc_list" | $SUDO tee /etc/apt/sources.list.d/hashicorp.list >/dev/null
+  hc_key_changed=1
+fi
 if ! command -v terraform >/dev/null 2>&1; then
-  $SUDO mkdir -p /etc/apt/keyrings
-  wget -qO- https://apt.releases.hashicorp.com/gpg \
-    | $SUDO gpg --dearmor -o /etc/apt/keyrings/hashicorp-archive-keyring.gpg
-  echo "deb [signed-by=/etc/apt/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" \
-    | $SUDO tee /etc/apt/sources.list.d/hashicorp.list >/dev/null
   $APT_GET update -qq
   $APT_GET install -y terraform
+elif [ "$hc_key_changed" -eq 1 ]; then
+  # Read the repository again now that its signature verifies, so terraform
+  # upgrades with everything else from here on.
+  $APT_GET update -qq
+  log "Terraform already installed ($(terraform version | head -n1)); HashiCorp repository re-read"
 else
   log "Terraform already installed ($(terraform version | head -n1))"
 fi
