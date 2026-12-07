@@ -1,0 +1,108 @@
+-- Managed by dev-environment. Every role gets this file: the server reads it
+-- for its own clients (and for Rex for iOS, which runs actions on the server),
+-- and Rex for Mac reads its own copy, because the Mac app runs actions from
+-- its bundled server's config even when the session is on ubuntu-home.
+-- `rex config reload` (on the machine that owns the file) applies it.
+{{- if eq .role "server" }}
+
+-- Resume Claude Code conversations after a server restart, but only for
+-- programs started under ~/workspace. Rex does not trust what a program says
+-- about itself: it cross-checks the program's own resume report against these
+-- rules (docs: Resume Rules), so this directory is the boundary of what a
+-- restart may re-run. The built-in `claude` rule keeps its flags as they are.
+--
+-- `~` is accepted in `dir`; the docs use it ("~/code").
+rex.set("resume.trust.claude.dir", "~/workspace")
+
+-- Codex is deliberately left at the built-in default. Rex ships a rule for it
+-- but Codex does not yet report anything to resume, so there is nothing to
+-- configure; revisit when that changes.
+{{- end }}
+
+-- Open Claude Project: pick a directory under ~/workspace ON THE SERVER and
+-- land in a Rex session for it running Claude Code, the same session
+-- `claude-open --rex <dir>` would make (label = directory name).
+--
+-- On a Mac this runs on the Mac, so nothing here may read the local disk.
+-- The directory list comes from the focused terminal's list_dir method, which
+-- runs where that terminal runs (ubuntu-home), and the session is created on
+-- the server that owns the focused session. The program is
+-- `claude-open --exec <dir>`, so the path checks, trust pre-record and Remote
+-- Control name stay in claude-open.
+-- Switching the app to the session is a client action (session.select), so
+-- ask the client that ran this action to perform it. `rex do` from a shell has
+-- no client: there the session is just created, and the log says so.
+local function select_session(ctx, session_id)
+  if not ctx.client_id then
+    rex.log("claude_project: no client to switch; session " .. session_id .. " is ready")
+    return
+  end
+  local _, err = rex.call("client.perform", {
+    client_id = ctx.client_id,
+    action = "session.select",
+    args = { session_id = session_id },
+  })
+  if err then rex.log("claude_project: could not switch to session: " .. tostring(err)) end
+end
+
+rex.action{
+  name = "claude_project",
+  title = "Open Claude Project",
+  description = "Pick a directory in ~/workspace and open a Claude Code session for it.",
+  keywords = "claude project workspace",
+  args = { dir = "string?" },
+  run = function(ctx, args)
+    if not ctx.block_id then
+      error("focus a terminal on the server first", 0)
+    end
+
+    local dir = args.dir
+    if not dir then
+      local listing, err = rex.block.call("com.superlogical.terminal", "list_dir",
+        { block_id = ctx.block_id, path = "~/workspace" })
+      if not listing then error("could not list ~/workspace: " .. tostring(err), 0) end
+
+      local items = {}
+      for _, e in ipairs(listing.entries or {}) do
+        if e.name:sub(1, 1) ~= "." then
+          items[#items + 1] = { id = e.name, title = e.name, icon = "folder" }
+        end
+      end
+      table.sort(items, function(a, b) return a.title:lower() < b.title:lower() end)
+
+      local picked = rex.ui.pick{ title = "Claude project", items = items, allow_other = true }
+      if not picked then return end
+      dir = type(picked) == "table" and picked.text or picked
+    end
+    -- claude-open re-checks this; checking here keeps junk out of the label.
+    if not dir:match("^[%w._/-]+$") or dir:find("..", 1, true) then
+      error("bad directory name: " .. dir, 0)
+    end
+
+    local list = rex.call("session.list", {}) or {}
+    for _, s in ipairs(list.sessions or {}) do
+      if s.label == dir then
+        select_session(ctx, s.session_id)
+        return { session_id = s.session_id, existing = true }
+      end
+    end
+
+    local created, err = rex.call("session.create", {
+      label = dir,
+      initial_windows = { {
+        window_label = dir,
+        layout = rex.layout.block{
+          flavor = "com.superlogical.terminal.shell",
+          label = dir,
+          -- A login shell, so claude and claude-open are on PATH as in any pane.
+          options = { command = { "zsh", "-lc", 'exec claude-open --exec "$1"', "claude-open", dir } },
+        },
+      } },
+    })
+    if not created then error("could not create session: " .. tostring(err), 0) end
+    select_session(ctx, created.session_id)
+    return { session_id = created.session_id }
+  end,
+}
+
+rex.bind("cmd+shift+o", "claude_project")

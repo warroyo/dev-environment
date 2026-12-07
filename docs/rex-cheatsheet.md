@@ -39,6 +39,8 @@ session is herdr or tmux, which is why both stay installed.
 |---|---|
 | `claude-open --rex <dir>` | A Rex session labelled `<dir>` (path relative to `~/workspace`) running `claude` with Remote Control. |
 | `codex-open --rex <dir>` | A Rex session labelled `cx-<dir>` running `codex` attached to the app-server daemon. |
+| **Open Claude Project** (`cmd+shift+o`, or the command palette) | Pick a directory in the server's `~/workspace` and switch to its Rex session, creating it with Claude Code running if it does not exist. Defined in `~/.config/rex/init.lua` on every machine: the Mac app runs actions from its own copy, the iOS app from the server's. From a shell: `rex do claude_project dir=<dir>`. |
+| `claude-open --exec <dir>` | Run Claude in the current terminal with `claude-open`'s checks, trust pre-record and Remote Control name. What the action runs inside a new session. |
 
 Without `--rex` both scripts use herdr, as before. Opening the same directory
 twice reports the existing session instead of starting a second agent.

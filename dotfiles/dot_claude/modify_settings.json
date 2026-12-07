@@ -23,6 +23,11 @@
   panes. `rex run` and `rex new` start any command in a pane, so allowing them
   would bypass every Bash rule here; they stay out, as do `rex send` and
   `rex send-key`, which type into another pane.
+
+  The status line is ours (dot_claude/executable_statusline.sh) and is always
+  set back, so a plugin that writes its own statusLine with a versioned path
+  cannot leave it pointing at a directory the next update deletes. The caveman
+  badge is shown inside it.
 */ -}}
 {{- $allow := list "Bash(herdr agent list*)" "Bash(herdr agent get *)" "Bash(herdr agent read *)" "Bash(herdr agent wait *)" "Bash(herdr agent start *)" "Bash(herdr agent prompt *)" "Bash(herdr agent explain *)" "Bash(herdr workspace list*)" "Bash(herdr workspace create *)" "Bash(herdr pane list*)" "Bash(herdr pane read *)" "Bash(herdr pane split *)" "Bash(ask-qwen *)" "Bash(rex ls*)" "Bash(rex capture *)" "Bash(rex events *)" "Bash(rex session inspect *)" "Bash(rex block inspect *)" -}}
 {{- $ask := list "Bash(*ansible/play*)" -}}
@@ -34,5 +39,6 @@
 {{- $p := get $s "permissions" | default dict -}}
 {{- $s = setValueAtPath "permissions.allow" (concat (get $p "allow" | default list) $allow | uniq) $s -}}
 {{- $s = setValueAtPath "permissions.ask" (concat (get $p "ask" | default list) $ask | uniq) $s -}}
+{{- $s = setValueAtPath "statusLine" (dict "type" "command" "command" (printf "bash %s/.claude/statusline.sh" .chezmoi.homeDir)) $s -}}
 {{- $s = setValueAtPath "permissions.deny" (concat (get $p "deny" | default list) $deny | uniq) $s -}}
 {{ toPrettyJson $s }}
