@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
+<style>
+/* VOICE: a working plan, calm and exact; the reader is mid-task.
+   IDEA: a newspaper project tracker pinned above a desk: finding first, then the work.
+   PICTURE: the progress strip, one segment per to-do grouped by phase, coloured by status.
+   COLOUR and TYPE: white, ink, red tab for attention, slate for in progress, green for done; Source Serif 4 + Inter.
+   LAYOUT: title and goal, big count and strip, then phases, questions, success, decision log. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e8eef1);--mut:light-dark(#56616a,#9aa8b0);
+--rule:light-dark(#d5dde1,#2a3a43);--panel:light-dark(#e3ecf0,#17242b);--red:#e3120b;--slate:light-dark(#2e6f8e,#7fb6d1);
+--done:light-dark(#17784a,#4cc38a);--wait:light-dark(#b3261e,#ff8a80);--todo:light-dark(#c9d3d8,#33454f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(22px,3vw,28px)}
+.tab{display:inline-block;background:var(--red);color:#fff;font-size:13px;font-weight:600;padding:4px 10px;margin-bottom:18px}
+.goal{font-size:17px;max-width:70ch;margin:14px 0 0}.why{color:var(--mut);max-width:70ch;margin:8px 0 0}
+.top{border-bottom:1px solid var(--rule)}
+.count{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:28px 0 12px}
+.count b{font-family:"Source Serif 4",Georgia,serif;font-size:clamp(44px,7vw,72px);line-height:1}
+.count span{color:var(--mut)}
+.strip{display:flex;gap:10px;flex-wrap:wrap}.grp{flex:1 1 140px}.segs{display:flex;gap:3px;height:22px}
+.seg{flex:1;background:var(--todo)}.seg.done{background:var(--done)}.seg.doing{background:var(--slate)}.seg.waiting{background:var(--wait)}
+.grp small{display:block;font-size:13px;color:var(--mut);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg{font-size:13px;color:var(--mut);margin-top:18px}.msg.warn{color:var(--wait)}
+.nav{display:flex;gap:18px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--rule);background:var(--bg)}
+.nav a{flex:none;color:var(--ink);font-size:14px;text-decoration:none;border-bottom:2px solid transparent}.nav a:hover{border-color:var(--red)}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:2}}
+.phase{margin-top:40px}.phase:first-child{margin-top:0}.ph{display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:8px}
+.ph span{color:var(--mut);font-size:14px;white-space:nowrap}.pdesc{color:var(--mut);margin:8px 0 0;max-width:70ch}
+ul.todos{list-style:none;margin:0;padding:0}
+.todo{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--rule);align-items:start}
+.todo input[type=checkbox]{width:26px;height:26px;margin:2px 0 0 6px;accent-color:var(--done);cursor:pointer}
+.todo.done .txt{text-decoration:line-through;color:var(--mut)}
+.txt{font-weight:500}.chk{font-size:14px;color:var(--mut);margin-top:2px}.chk b{color:var(--ink);font-weight:600}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:13px}
+.who{background:var(--panel);padding:2px 8px}
+select{font:inherit;font-size:14px;min-height:44px;padding:0 10px;background:var(--bg);color:var(--ink);border:1px solid var(--rule)}
+select.done{border-color:var(--done);color:var(--done)}select.doing{border-color:var(--slate);color:var(--slate)}select.waiting{border-color:var(--wait);color:var(--wait)}
+details{grid-column:2/4}summary{cursor:pointer;font-size:14px;color:var(--slate);min-height:32px;display:flex;align-items:center}
+summary.has{font-weight:600}
+textarea{width:100%;font:inherit;font-size:16px;min-height:80px;padding:10px;background:var(--bg);color:var(--ink);border:1px solid var(--rule);resize:vertical}
+:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+.q{background:var(--panel);padding:16px;margin-top:12px}.q p{margin:0 0 10px;font-weight:500}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:15px}
+th{text-align:left;font-weight:600;border-bottom:2px solid var(--ink);padding:8px 12px 8px 0}
+td{border-bottom:1px solid var(--rule);padding:10px 12px 10px 0;vertical-align:top}td.when{white-space:nowrap;color:var(--mut)}
+.empty{color:var(--mut);margin-top:12px}
+section+section{border-top:1px solid var(--rule)}
+footer{font-size:13px;color:var(--mut)}
+@media(max-width:600px){.todo{grid-template-columns:36px minmax(0,1fr)}.todo select{grid-column:2}details{grid-column:1/3}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header class="band top"><div class="wrap">
+  <div class="tab" id="tab">Plan</div>
+  <h1 id="title">{{TITLE}}</h1>
+  <p class="goal" id="goal">Loading the plan…</p>
+  <p class="why" id="why"></p>
+  <div class="count" id="count"></div>
+  <div class="strip" id="strip"></div>
+  <div class="msg" id="msg"></div>
+</div></header>
+<nav class="nav" aria-label="Sections"><a href="#work">To-dos</a><a href="#questions">Open questions</a><a href="#success">Success</a><a href="#decisions">Decision log</a></nav>
+<main>
+  <section class="band" id="work"><div class="wrap" id="phases"></div></section>
+  <section class="band" id="questions"><div class="wrap"><h2>Open questions</h2><div id="qs"></div></div></section>
+  <section class="band" id="success"><div class="wrap"><h2>What success looks like</h2><div id="succ"></div></div></section>
+  <section class="band" id="decisions"><div class="wrap"><h2>Decision log</h2><div id="dec"></div></div></section>
+</main>
+<footer class="band"><div class="wrap">Ticks, notes and answers save to this page's store. Claude reads them back when you ask it to sync.</div></footer>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LABEL={todo:'To do',doing:'In progress',waiting:'Waiting',done:'Done'};
+const WHO={me:'You',claude:'Claude',subagent:'Subagent'};
+let plan=null,st={todos:{},answers:{}},stExists=false,db=null,canWrite=true,chain=Promise.resolve();
+const msg=(t,warn)=>{const m=$('msg');m.textContent=t||'';m.className='msg'+(warn?' warn':'')};
+const arr=v=>Array.isArray(v)?v:[];
+const statusOf=t=>{const s=st.todos?.[t.id]?.status||t.status||'todo';return LABEL[s]?s:'todo'};
+const noteOf=t=>st.todos?.[t.id]?.note||'';
+function merge(a,b){const o={...a};for(const k in b){o[k]=b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])?merge(a?.[k]||{},b[k]):b[k]}return o}
+
+function render(){
+  if(!plan)return;
+  const a=document.activeElement,keep=a&&a.tagName==='TEXTAREA'?{id:a.id,v:a.value,s:a.selectionStart}:null;
+  document.title=plan.title||document.title;
+  $('title').textContent=plan.title||'';
+  $('goal').textContent=plan.goal||'';
+  $('why').textContent=plan.why?'Why: '+plan.why:'';
+  $('tab').textContent='Plan'+(plan.updated?' · updated '+plan.updated:'');
+  const phases=arr(plan.phases),all=phases.flatMap(p=>arr(p.todos));
+  const done=all.filter(t=>statusOf(t)==='done').length,doing=all.filter(t=>statusOf(t)==='doing').length;
+  $('count').innerHTML=`<b>${done} of ${all.length}</b><span>to-dos done${doing?' · '+doing+' in progress':''}</span>`;
+  $('strip').innerHTML=phases.map(p=>`<div class="grp" style="flex-grow:${Math.max(arr(p.todos).length,1)}"><div class="segs">${arr(p.todos).map(t=>`<i class="seg ${statusOf(t)}" title="${esc(t.text)}: ${LABEL[statusOf(t)]}"></i>`).join('')||'<i class="seg"></i>'}</div><small>${esc(p.name)}</small></div>`).join('');
+  const dis=canWrite&&db?'':' disabled';
+  $('phases').innerHTML=phases.map(p=>{const ts=arr(p.todos),d=ts.filter(t=>statusOf(t)==='done').length;return `<div class="phase" id="ph-${esc(p.id)}">
+    <div class="ph"><h2>${esc(p.name)}</h2><span>${d} of ${ts.length}</span></div>${p.desc?`<p class="pdesc">${esc(p.desc)}</p>`:''}
+    <ul class="todos">${ts.map(t=>{const s=statusOf(t),n=noteOf(t);return `<li class="todo ${s}">
+      <input type="checkbox" data-t="${esc(t.id)}" aria-label="Done: ${esc(t.text)}"${s==='done'?' checked':''}${dis}>
+      <div><div class="txt">${esc(t.text)}</div>${t.check?`<div class="chk"><b>Check:</b> ${esc(t.check)}</div>`:''}
+        <div class="meta">${t.owner?`<span class="who">${esc(WHO[t.owner]||t.owner)}</span>`:''}</div></div>
+      <select class="${s}" data-s="${esc(t.id)}" aria-label="Status"${dis}>${Object.keys(LABEL).map(k=>`<option value="${k}"${k===s?' selected':''}>${LABEL[k]}</option>`).join('')}</select>
+      <details${n?' open':''}><summary class="${n?'has':''}">${n?'Your note for Claude':'Add a note for Claude'}</summary><textarea id="n-${esc(t.id)}" data-n="${esc(t.id)}" placeholder="A correction, a question, what you found…"${dis}>${esc(n)}</textarea></details>
+    </li>`}).join('')}</ul></div>`}).join('')||'<p class="empty">No phases yet.</p>';
+  const qs=arr(plan.questions);
+  $('qs').innerHTML=qs.length?qs.map(q=>`<div class="q"><p>${esc(q.q)}</p><textarea id="a-${esc(q.id)}" data-a="${esc(q.id)}" placeholder="Your answer"${dis}>${esc(st.answers?.[q.id]||'')}</textarea></div>`).join(''):'<p class="empty">None right now.</p>';
+  const sc=arr(plan.success);
+  $('succ').innerHTML=sc.length?`<table class="stack"><thead><tr><th>Goal</th><th>What success looks like</th></tr></thead><tbody>${sc.map(r=>`<tr><td>${esc(r.goal)}</td><td>${esc(r.looks_like)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Not set yet.</p>';
+  const dc=arr(plan.decisions);
+  $('dec').innerHTML=dc.length?`<table class="stack"><thead><tr><th>Decision</th><th>Why</th><th>When</th></tr></thead><tbody>${dc.map(r=>`<tr><td>${esc(r.decision)}</td><td>${esc(r.why)}</td><td class="when">${esc(r.when)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">No decisions logged yet.</p>';
+  if(keep){const e=$(keep.id);if(e){e.value=keep.v;e.focus();try{e.setSelectionRange(keep.s,keep.s)}catch(_){}}}
+}
+
+function save(patch){
+  st=merge(st,patch);render();
+  if(!db||!canWrite)return;
+  chain=chain.then(async()=>{
+    msg('Saving…');
+    try{const ref=db.doc('plan/state');if(stExists)await ref.update(patch);else{await ref.set(st);stExists=true}msg('Saved')}
+    catch(e){if(e?.code==='invalid_argument'){canWrite=false;msg('This page is read-only for you.',1);render()}else msg('Not saved ('+(e?.code||'error')+'). Try again.',1)}
+  });
+}
+const stamp=()=>new Date().toLocaleString();
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.dataset.t)save({todos:{[t.dataset.t]:{status:t.checked?'done':'todo',by:'me',at:stamp()}}});
+  else if(t.dataset.s)save({todos:{[t.dataset.s]:{status:t.value,by:'me',at:stamp()}}});
+  else saveText(t);
+});
+const timers={};
+function saveText(t){
+  clearTimeout(timers[t.id]);
+  if(t.dataset.n&&t.value!==(st.todos?.[t.dataset.n]?.note||''))save({todos:{[t.dataset.n]:{note:t.value,noteAt:stamp()}}});
+  else if(t.dataset.a&&t.value!==(st.answers?.[t.dataset.a]||''))save({answers:{[t.dataset.a]:t.value}});
+}
+document.addEventListener('input',e=>{const t=e.target;if(t.tagName==='TEXTAREA'){clearTimeout(timers[t.id]);timers[t.id]=setTimeout(()=>saveText(t),1200)}});
+
+(async()=>{
+  const timer=setTimeout(()=>msg(plan?'The plan may be out of date: its store is not answering.':'The plan cannot be reached yet.',1),10000);
+  db=window.claude?.use?await window.claude.use('db').catch(()=>null):null;
+  if(!db){clearTimeout(timer);$('goal').textContent='Open this page on claude.ai, signed in, to see the plan.';return}
+  db.doc('plan/main').onSnapshot(s=>{
+    if(!s.metadata.fromCache)clearTimeout(timer);
+    if(!s.exists){if(!s.metadata.fromCache)$('goal').textContent='No plan stored yet. Claude writes it right after publishing.';return}
+    plan=s.data();msg('');render();
+  },e=>{clearTimeout(timer);msg('The plan stopped updating ('+e.code+'). Reload the page to reconnect.',1)});
+  db.doc('plan/state').onSnapshot(s=>{
+    stExists=s.exists;if(s.exists){const d=s.data();st={todos:d.todos||{},answers:d.answers||{}}}render();
+  },()=>{});
+  const user=await window.claude.use('user').catch(()=>null);
+  const w=user?.can?await Promise.resolve(user.can('data.write')).catch(()=>null):null;
+  if(w===false){canWrite=false;msg('You can read this plan but not change it.');render()}
+})();
+}
+</script>
+</body>
+</html>
