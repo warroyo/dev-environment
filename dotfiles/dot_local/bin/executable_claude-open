@@ -8,6 +8,7 @@
 #   claude-open --local my-project  # skip Remote Control (plain local session)
 #   claude-open --session-name a/b  # print the session name and do nothing else
 #   claude-open --rex my-project    # the same, as a Rex session instead of herdr
+#   claude-open --exec my-project   # run claude here, in this terminal
 #
 # Prints the session name on success. Safe to re-run: an existing workspace for
 # the same directory is reported, never restarted, so a live conversation is
@@ -40,6 +41,11 @@
 # Under Rex the label is the same path relative to ~/workspace, used for BOTH
 # the session and its one agent block, so `rex capture -s <label> -b <label>`
 # addresses it with no lookup. Rex labels are free text like herdr's.
+#
+# --exec: no multiplexer at all. Do the same checks, trust pre-record and
+# Remote Control name, then exec claude in the current terminal. This is what
+# the Rex "Open Claude Project" action (dotfiles/dot_config/rex/init.lua.tmpl)
+# runs inside the session it creates, so the path rules stay in this one file.
 set -euo pipefail
 
 WORKSPACE="${CLAUDE_WORKSPACE:-$HOME/workspace}"
@@ -50,13 +56,14 @@ BACKEND=herdr
 
 usage() {
   cat <<'EOF'
-usage: claude-open [--local] [--rex] <dir>
+usage: claude-open [--local] [--rex | --exec] <dir>
        claude-open --session-name <dir>
 
   <dir>           path relative to ~/workspace (or an absolute path inside it).
                   Created if it does not exist.
   --local         start without Remote Control.
   --rex           use the Rex server instead of herdr.
+  --exec          run claude in this terminal instead of opening a session.
   --session-name  print the session name for <dir> and exit, without creating
                   the directory or starting anything.
 EOF
@@ -66,6 +73,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --local) REMOTE_CONTROL=0; shift ;;
     --rex) BACKEND=rex; shift ;;
+    --exec) BACKEND=exec; shift ;;
     --session-name) NAME_ONLY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     --) shift; break ;;
@@ -190,6 +198,15 @@ PYEOF
 AGENT="$(printf '%s' "$REL" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_-' '-' | cut -c1-24)"
 case "$AGENT" in [a-z]*) ;; *) AGENT="a${AGENT}" ;; esac
 AGENT="${AGENT%-}-$(printf '%s' "$REL" | sha256sum | cut -c1-6)"
+
+if [ "$BACKEND" = exec ]; then
+  command -v claude >/dev/null 2>&1 || {
+    printf 'claude-open: the claude CLI is not on PATH\n' >&2; exit 1; }
+  record_trust
+  cd "$TARGET"
+  if [ "$REMOTE_CONTROL" -eq 1 ]; then exec claude --remote-control "$AGENT"; fi
+  exec claude
+fi
 
 # ---------------------------------------------------------------------------
 # --rex: everything below this block is the herdr path, untouched. This block
