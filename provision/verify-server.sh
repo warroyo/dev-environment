@@ -663,7 +663,8 @@ fi
 if [ -d "$HOME/workspace/warroyo-blog/.git" ]; then
   ok "~/workspace/warroyo-blog cloned (reachable as claude-open warroyo-blog)"
   [ -f "$HOME/workspace/warroyo-blog/.claude/commands/post-scaffold.md" ] \
-    && ok "blog repo carries its own /post-scaffold + /post-ship" \
+    && [ -f "$HOME/workspace/warroyo-blog/.claude/commands/post-dictate.md" ] \
+    && ok "blog repo carries its own /post-scaffold, /post-dictate + /post-ship" \
     || warn "blog repo has no .claude/commands — pull the latest main"
 else
   bad "~/workspace/warroyo-blog NOT cloned — re-run server-bootstrap.sh"
