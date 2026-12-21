@@ -7,7 +7,7 @@ prose and without the private log leaking into a public repo.
 Server only. Everything here depends on Claude Code, which is installed on no
 other machine — see [ARCHITECTURE.md](ARCHITECTURE.md#roles).
 
-## The six steps
+## The steps
 
 Each one is triggered by hand. Nothing runs on a schedule or on its own.
 
@@ -17,10 +17,10 @@ Each one is triggered by hand. Nothing runs on a schedule or on its own.
 | 2 | `/post-brief <slug>` | Builds the brief **and walks its redaction list with you.** The gate |
 | 3 | `/post-scaffold <slug>` | Branch, front matter, headings, code blocks, `<!-- TODO -->` where prose goes |
 | 4 | — | Cloudflare builds the branch; open the preview URL on your phone |
-| 5 | — | Dictate the prose into the stubs |
-| 6 | `/post-ship <slug>` | Re-scan for leaks, check front matter and images, open the PR |
+| 5 | `/post-dictate <slug>` | Walk the stubs section by section: a prompt per stub, you dictate, it checks accuracy, tidies only when asked, and shows the result |
+| 6 | `/post-ship <slug>` | Re-scan for leaks, check front matter, images and the featured card, open the PR; merge and check the live URL when you say publish |
 
-Steps 1–2 run anywhere on the server. Steps 3 and 6 run inside
+Steps 1–2 run anywhere on the server. Steps 3, 5 and 6 run inside
 `~/workspace/warroyo-blog`.
 
 ## Why it is split across two repos
@@ -36,7 +36,7 @@ committed to the blog repo itself.
 | `DEV_LOG_PITCHES` | this repo, `dotfiles/dot_zshenv` | Lets the public commands find the brief without hard-coding the private path |
 | repo clones | this repo, `provision/lib/repos.sh` | Both repos are infrastructure, not incidental checkouts |
 | `pitches/` staging | the `second-brain` repo | Private by construction |
-| `/post-scaffold`, `/post-ship`, `blog-style.md` | the `warroyo-blog` repo | Only know Hugo. Public is fine, and they travel with the site they describe |
+| `/post-scaffold`, `/post-dictate`, `/post-ship`, `blog-style.md` | the `warroyo-blog` repo | Only know Hugo. Public is fine, and they travel with the site they describe |
 | `will-prose` skill | its own private repo, cloned to `~/workspace/will-prose` and symlinked to `~/.claude/skills/will-prose` | Voice rules and a corpus of past posts. Available in every session, editable like any other repo |
 
 **The brief is the only thing that crosses.** Nothing copies dev-log content
@@ -58,6 +58,12 @@ link into the Claude app — read a stub, say the paragraph. The rule in the blo
 `.claude/blog-style.md` is that your words go in as you said them, with
 transcription artifacts fixed and nothing else touched. If a sentence is
 unclear it gets a question, not a repair.
+
+`/post-dictate` runs that loop one stub at a time. Two things it does beyond
+placing words: it checks every claim against the brief and the lab and fixes
+what's wrong (saying why), and it tidies only when you ask ("tidy", "verify and
+tidy"). Either way it quotes the paragraphs as they now read, so you review the
+text on the phone rather than a list of changes.
 
 ## Previews
 
