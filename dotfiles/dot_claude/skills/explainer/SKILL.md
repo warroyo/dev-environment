@@ -15,15 +15,15 @@ An explainer is two files in the `~/second-brain` vault, both written through
 `vault-note`, never with the Write tool:
 
 - `attachments/<name>-explainer.html`: the page.
-- `notes/<slug>.md`: a short note, tagged `explainer`, that embeds it. This is
-  what search, tags and backlinks find.
+- `explainers/<slug>.md`: a short note that embeds it. This is what search, tags
+  and backlinks find, and what the site lists under `explainers`.
 
 The Quartz site on the tailnet serves both, about two minutes after a push.
 
 ## Which mode
 
-1. Find what exists: `grep -rl '^  - explainer$' ~/second-brain/notes`. The
-   `project:` property and the title say what each one covers.
+1. Find what exists: `grep -H '^project:' ~/second-brain/explainers/*.md`. The
+   filename and `project:` say what each one covers.
 2. `list`: show title and address, those for the current project first. Stop.
 3. One matches the subject or the current work: **update** it.
 4. No match: **create** one.
@@ -114,7 +114,7 @@ Then save the page, and a note that embeds it:
 
 ```bash
 vault-note attach -n "<name> explainer" "$d/index.html"
-vault-note new -k note -t "<Page title>" -g explainer,<subject tag> -p <project> <<'EOF'
+vault-note new -k explainer -t "<Page title>" -g <subject tag> -p <project> <<'EOF'
 Two or three sentences: the short version, in text, so that search finds it.
 
 Updated 2026-12-22.
