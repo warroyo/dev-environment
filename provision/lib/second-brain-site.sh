@@ -375,6 +375,7 @@ The vault, read-only, synced from GitHub every few minutes. Search is in the sid
 - [Topics](topics/) — one summary per recurring subject
 - [Notes](notes/) — everything else worth keeping
 - [Dev log](entries/) — Claude Code session entries
+- [Explainers](explainers/) — visual pages about complex work, kept current
 - [RCAs](rcas/) — root cause analyses
 - [Pitches](pitches/) — blog post briefs
 - [Inbox](inbox/) — unsorted capture
