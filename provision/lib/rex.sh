@@ -6,8 +6,10 @@
 #   install_rex_service  the personal server as a systemd USER service, linger,
 #                        the environment drop-in, the boot wake-up, and the
 #                        agent skill/hook for Claude Code and Codex.
+#   reload_rex_config    every machine: make a running Rex read init.lua again.
+#   ensure_rex_host      the Macs: save the server as a host for the CLI.
 #
-# Linux server only. The Macs get the app from a Homebrew cask, see
+# The first two are Linux server only. The Macs get the app from a Homebrew cask, see
 # client-personal-bootstrap.sh and client-work-bootstrap.sh.
 #
 # Expects the caller to have defined `log` and `$SUDO`, as server-bootstrap.sh
@@ -390,6 +392,27 @@ EOF
   rex skill setup --agent claude --agent codex || \
     log "WARNING: 'rex skill setup' failed — agents will not know they are in Rex."
   log "NOTE: approve the Rex hook once inside Codex with /hooks."
+}
+
+# reload_rex_config
+#
+# Call after apply_dotfiles, on every role. Rex does not watch init.lua, so a
+# running server (on a Mac, the app's bundled one) keeps its old actions and
+# keys until told to read the file again. Reloads every time, not only when the
+# file changed: the file can be current while the running server is not.
+# --autostart=false because a server that is not running reads the file when it
+# starts, and this must not start one. Never fails the bootstrap.
+reload_rex_config() {
+  command -v rex >/dev/null 2>&1 || return 0
+  if ! rex --autostart=false server status >/dev/null 2>&1; then
+    echo "  Rex is not running; it reads init.lua when it starts"
+    return 0
+  fi
+  if rex --autostart=false config reload; then
+    echo "  reloaded the Rex config"
+  else
+    echo "  WARNING: 'rex config reload' failed. Check the file with 'rex config check'."
+  fi
 }
 
 # ensure_rex_host [label] [endpoint]

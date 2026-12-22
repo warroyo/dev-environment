@@ -130,6 +130,7 @@ source "${SCRIPT_DIR}/lib/chezmoi-apply.sh"
 # the VS Code auto-install guard. No hostname has to match for this to work —
 # and an unset role falls back to "restricted", which resolves identically.
 apply_dotfiles work "$REPO_ROOT"
+reload_rex_config
 
 # The Obsidian vault, at ~/second-brain like on the other two machines. After
 # apply_dotfiles so ~/.gitconfig is in place. Private, so before `gh auth
