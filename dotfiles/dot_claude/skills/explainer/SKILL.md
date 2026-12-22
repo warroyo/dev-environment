@@ -119,7 +119,7 @@ Two or three sentences: the short version, in text, so that search finds it.
 
 Updated 2026-12-22.
 
-[Open full page](../attachments/<name>-explainer.html)
+<a href="../attachments/<name>-explainer.html" data-router-ignore>Open full page</a>
 
 <iframe src="../attachments/<name>-explainer.html" width="100%" height="700" style="border:0"></iframe>
 
@@ -190,6 +190,8 @@ someone else, make a copy as a Claude artifact, and only when he asks:
 
 ## Pitfalls
 
+- Keep `data-router-ignore` on the note's link. Without it Quartz swaps the page
+  in without running its scripts: no step buttons, no contents list.
 - Quartz does not refresh an open page. Reload it after an update.
 - The page must stay self-contained: inline CSS and JS, fonts from the CDN. The
   Quartz site and an artifact both serve it as it is.
