@@ -15,7 +15,7 @@ what the docs say plus what this repo sets up, nothing more.
 | Package | `rex` from Superlogical's apt repo, pinned and held (`REX_VERSION` in `provision/lib/rex.sh`) |
 | Boot wake-up | `rex-wake.service`, ours: `rex server install` enables only `rex.socket`, so this connects to it at boot, which starts `rex.service` so sessions are restored and Claude conversations (Remote Control ones included) resume without waiting for a client |
 | Our changes to the unit | a drop-in, `~/.config/systemd/user/rex.service.d/10-dev-environment.conf` |
-| Config | `~/.config/rex/init.lua` (chezmoi, server only) |
+| Config | `~/.config/rex/init.lua` (chezmoi, every machine; the resume rule is server only) |
 | State and snapshots | `~/.local/state/rex` (saved command lines are plain text: nothing secret on an agent's command line) |
 | Socket | `$XDG_RUNTIME_DIR/rex` |
 | Logs | `journalctl --user -u rex` |
@@ -63,7 +63,7 @@ same safety).
 | `rex events -s S --json` | Stream events, one JSON object per line. |
 | `rex wait -b LABEL` | Wait for the **program to exit**; it does not wait for "done". |
 | `rex server status` | Version and state of the running server. |
-| `rex config check` / `rex config reload` | Validate / apply `init.lua` (on the server). |
+| `rex config check` / `rex config reload` | Validate / apply `init.lua`, on the machine that owns the file. Rex does not watch it; the bootstraps reload it, a plain `chezmoi apply` does not. |
 | `rex skill status` | Whether the agent skill and hooks are current. |
 
 Targets (`-s`, `-b`) take an id, a label, a position, or at least four

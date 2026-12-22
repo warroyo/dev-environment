@@ -30,19 +30,18 @@ rex.set("resume.trust.claude.dir", "~/workspace")
 -- `claude-open --exec <dir>`, so the path checks, trust pre-record and Remote
 -- Control name stay in claude-open.
 -- Switching the app to the session is a client action (session.select), so
--- ask the client that ran this action to perform it. `rex do` from a shell has
--- no client: there the session is just created, and the log says so.
-local function select_session(ctx, session_id)
-  if not ctx.client_id then
-    rex.log("claude_project: no client to switch; session " .. session_id .. " is ready")
-    return
+-- queue it for the client that ran this action. Not rex.call("client.perform"):
+-- rex.call goes to the server that owns the session (ubuntu-home), while
+-- ctx.client_id was assigned by the server running this file (the Mac's own),
+-- so on a Mac it always failed with not_found. Queued actions run after `run`
+-- returns. From a shell, `rex do` may have no client to ask, or the app may
+-- refuse (its Remote Control setting is off), and rex.client.queue raises: the
+-- session is still ready, and the log says so.
+local function select_session(session_id)
+  local ok, err = pcall(rex.client.queue, "session.select", { session_id = session_id })
+  if not ok then
+    rex.log("claude_project: session " .. session_id .. " is ready, but could not switch to it: " .. tostring(err))
   end
-  local _, err = rex.call("client.perform", {
-    client_id = ctx.client_id,
-    action = "session.select",
-    args = { session_id = session_id },
-  })
-  if err then rex.log("claude_project: could not switch to session: " .. tostring(err)) end
 end
 
 rex.action{
@@ -82,7 +81,7 @@ rex.action{
     local list = rex.call("session.list", {}) or {}
     for _, s in ipairs(list.sessions or {}) do
       if s.label == dir then
-        select_session(ctx, s.session_id)
+        select_session(s.session_id)
         return { session_id = s.session_id, existing = true }
       end
     end
@@ -100,7 +99,7 @@ rex.action{
       } },
     })
     if not created then error("could not create session: " .. tostring(err), 0) end
-    select_session(ctx, created.session_id)
+    select_session(created.session_id)
     return { session_id = created.session_id }
   end,
 }
