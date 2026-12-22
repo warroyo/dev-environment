@@ -116,6 +116,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 # shellcheck source=lib/chezmoi-apply.sh
 source "${SCRIPT_DIR}/lib/chezmoi-apply.sh"
 apply_dotfiles personal "$REPO_ROOT"
+reload_rex_config
 
 # The Obsidian vault. After apply_dotfiles so ~/.gitconfig is in place, and at
 # ~/second-brain to match the server, where dev-log-entry writes into the same

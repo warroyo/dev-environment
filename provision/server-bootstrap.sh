@@ -1030,6 +1030,7 @@ source "${SCRIPT_DIR}/lib/chezmoi-apply.sh"
 # shellcheck source=lib/repos.sh
 source "${SCRIPT_DIR}/lib/repos.sh"
 apply_dotfiles server "$REPO_ROOT"
+reload_rex_config
 
 # ---------------------------------------------------------------------------
 # Working repos. After apply_dotfiles, because ~/.gitconfig and ~/.ssh/config
