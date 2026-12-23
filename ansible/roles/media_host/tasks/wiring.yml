@@ -1,0 +1,61 @@
+# Connect the apps to each other with files/wire-apps.py. See media_wiring in
+# defaults/main.yml for what it sets. Runs after the stack is up.
+- name: Wiring script and spec
+  ansible.builtin.copy:
+    dest: "{{ media_root }}/{{ item.dest }}"
+    src: "{{ item.src | default(omit) }}"
+    content: "{{ item.content | default(omit) }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - {dest: wire-apps.py, src: wire-apps.py, mode: "0755"}
+    - {dest: wiring.json, content: "{{ media_wiring | to_nice_json }}", mode: "0644"}
+  loop_control:
+    label: "{{ item.dest }}"
+
+- name: qBittorrent settings
+  ansible.builtin.command:
+    argv: [python3, "{{ media_root }}/wire-apps.py", qbit, "{{ media_root }}/wiring.json"]
+  environment:
+    QBIT_PASSWORD: "{{ lookup('file', media_qbit_password_file) }}"
+  register: media_wire_qbit
+  changed_when: media_wire_qbit.stdout | length > 0
+  no_log: true
+
+- name: Show qBittorrent changes
+  ansible.builtin.debug:
+    var: media_wire_qbit.stdout_lines
+  when: media_wire_qbit.stdout | length > 0
+
+- name: Wait for the app APIs
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ item }}/"
+    status_code: [200, 302, 307, 401]
+  loop: [8080, 7878, 8686, 9696, 5055]
+  register: media_wire_wait
+  until: media_wire_wait.status in [200, 302, 307, 401]
+  retries: 30
+  delay: 5
+
+- name: Connect the apps
+  ansible.builtin.command:
+    argv: [python3, "{{ media_root }}/wire-apps.py", apps, "{{ media_root }}/wiring.json"]
+  environment:
+    QBIT_PASSWORD: "{{ lookup('file', media_qbit_password_file) }}"
+  register: media_wire_apps
+  no_log: true
+  failed_when: false
+  changed_when: media_wire_apps.stdout is search('^(added|set) ', multiline=True)
+
+- name: Show app changes
+  ansible.builtin.debug:
+    var: media_wire_apps.stdout_lines
+  when: media_wire_apps.stdout | length > 0
+
+# no_log above hides the password from Ansible's output; fail here instead,
+# where the script's own lines (which never hold a secret) are shown.
+- name: Stop if a connection failed
+  ansible.builtin.assert:
+    that: media_wire_apps.rc == 0
+    fail_msg: "{{ media_wire_apps.stdout_lines | select('match', 'FAILED') | list }}"

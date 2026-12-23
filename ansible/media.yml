@@ -1,0 +1,10 @@
+# The media server: Plex, the *arr apps, qBittorrent behind Gluetun, and
+# Seerr, as one docker compose project.
+# Hosts are the tailnet peers tagged tag:media. Run it with ./play media.
+# See docs/media-host.md.
+- name: Media host
+  hosts: media
+  become: true
+  roles:
+    - docker_host
+    - media_host

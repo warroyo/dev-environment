@@ -1,0 +1,80 @@
+- name: Project folder
+  ansible.builtin.file:
+    path: "{{ media_root }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Config folders
+  ansible.builtin.file:
+    path: "{{ media_root }}/{{ item }}"
+    state: directory
+    owner: "{{ media_puid }}"
+    group: "{{ media_pgid }}"
+    mode: "0755"
+  loop: [config/plex, transcode, config/gluetun, config/qbittorrent,
+         config/prowlarr, config/radarr, config/lidarr,
+         config/seerr]
+
+- name: Compose file
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ media_root }}/compose.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+
+# Compose reads .env from the project folder for ${...} substitution.
+- name: Secrets for compose
+  ansible.builtin.template:
+    src: media.env.j2
+    dest: "{{ media_root }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+# Apps taken out of the stack: Homepage moved to the Pi (role lab_homepage);
+# Bazarr, Tautulli, Chaptarr and Audiobookshelf were dropped
+# (docs/media-host.md). The compose run below
+# removes their containers with --remove-orphans.
+- name: Remove config of apps no longer in the stack
+  ansible.builtin.file:
+    path: "{{ media_root }}/config/{{ item }}"
+    state: absent
+  loop: [homepage, bazarr, tautulli, chaptarr, audiobookshelf,
+         audiobookshelf-metadata]
+
+- name: Start the stack
+  ansible.builtin.command:
+    cmd: docker compose -p {{ media_project }} up -d --remove-orphans
+    chdir: "{{ media_root }}"
+  register: media_up
+  changed_when: media_up.stderr is search('Creat|Recreat|Start|Pull')
+
+- name: Plex network settings
+  ansible.builtin.import_tasks: plex_prefs.yml
+  tags: [plex]
+
+- name: Folders on the NAS
+  ansible.builtin.command:
+    argv: >-
+      {{ ['docker', 'run', '--rm', '--user', media_puid ~ ':' ~ media_pgid,
+          '-v', media_project ~ '_data:/data', 'alpine', 'sh', '-c',
+          'for d in "$@"; do [ -d "/data/$d" ] || { mkdir -p "/data/$d"; echo "made $d"; }; done',
+          'sh'] + media_nas_dirs }}
+  register: media_dirs
+  changed_when: media_dirs.stdout | length > 0
+
+- name: Connect the apps to each other
+  ansible.builtin.import_tasks: wiring.yml
+  tags: [wiring]
+
+- name: Stack status
+  ansible.builtin.import_tasks: status.yml
+  tags: [status]
+
+- name: Report
+  ansible.builtin.debug:
+    msg: "Links to every app: the lab homepage, http://media-pi:3000"

@@ -1,0 +1,123 @@
+# The compose project and every app's config, on local disk. The apps keep
+# SQLite databases, which corrupt on NFS, so only media and downloads go to
+# the NAS.
+media_root: /opt/media
+media_project: media
+media_tz: America/Denver
+
+# The NAS share. Every container that touches media mounts it as one docker
+# NFS volume at /data, so torrents/ and PlexLibrary/ are one filesystem and
+# imports are hardlinks, not copies.
+media_nas_host: 10.10.2.2
+media_nas_export: /volume1/media-share
+media_nfs_opts: "addr={{ media_nas_host }},nfsvers=3,rw,hard,nolock"
+
+# Owner of what the containers write in config/: the first user on a fresh
+# Ubuntu install. On the NAS it does not matter: the export maps every NFS
+# user to 1024:users, so everything there is owned by that.
+media_puid: 1000
+media_pgid: 1000
+
+# Folders under /data the apps expect. Created once if missing. The names
+# match what is already on the NAS: music/ is lowercase and holds the library
+# Music Assistant plays.
+media_nas_dirs:
+  - torrents/movies
+  - torrents/music
+  - PlexLibrary/Movies
+  - PlexLibrary/music
+
+# Proton VPN over WireGuard. The private key is read on the server and never
+# enters this repo. The Proton config it came from must have NAT-PMP (port
+# forwarding) on.
+media_vpn_key_file: "{{ lookup('env', 'HOME') }}/.secrets/protonvpn/wireguard-private-key"
+media_vpn_countries: Netherlands
+
+# Plex network settings, kept in its Preferences.xml (tasks/plex_prefs.yml).
+# LAN Networks: treated as local, so no remote-stream limits. The home LAN,
+# the Wi-Fi network and the tailnet.
+media_plex_lan_networks: 10.10.2.0/24,192.168.1.0/24,100.64.0.0/10
+# Networks with access and NO sign-in. Empty on purpose. To claim a fresh
+# server from a laptop that is not on the box's subnet, open it once:
+#   ./play media -e media_plex_allowed_networks=192.168.1.0/24
+# claim it in the browser, then run ./play media again to close it.
+media_plex_allowed_networks: ""
+
+# Every Preferences.xml attribute the role manages. An empty value removes it.
+media_plex_prefs_wanted:
+  FriendlyName: "{{ inventory_hostname }}"
+  LanNetworksBandwidth: "{{ media_plex_lan_networks }}"
+  allowedNetworks: "{{ media_plex_allowed_networks }}"
+
+# Plex libraries, created through Plex's API once the server is claimed. Plex
+# keeps them in its database, so the role only adds missing ones (by title)
+# and never changes or removes one.
+media_plex_libraries:
+  - {title: Movies, type: movie, agent: tv.plex.agents.movie, scanner: Plex Movie, path: /data/PlexLibrary/Movies}
+  - {title: TV Shows, type: show, agent: tv.plex.agents.series, scanner: Plex TV Series, path: /data/PlexLibrary/tv}
+  - {title: Music, type: artist, agent: tv.plex.agents.music, scanner: Plex Music, path: /data/PlexLibrary/music}
+
+# How the apps connect to each other, applied by files/wire-apps.py
+# (tasks/wiring.yml). It only adds what is missing: change something in an
+# app's UI and the play leaves it alone.
+media_qbit_password_file: "{{ lookup('env', 'HOME') }}/.secrets/qbittorrent/webui-password"
+media_wiring:
+  media_root: "{{ media_root }}"
+  project: "{{ media_project }}"
+  # Plex runs on the host network; the other containers reach it here.
+  plex_host: "{{ ansible_default_ipv4.address }}"
+  qbit:
+    username: admin
+    # No password for localhost only (Gluetun's port-forward hook). The *arr
+    # apps sign in with the same login: qBittorrent's subnet whitelist did not
+    # let them in from docker's network, so it is left off.
+    trusted_subnets: ""
+    save_path: /data/torrents/
+    categories:
+      movies: /data/torrents/movies
+      music: /data/torrents/music
+  arrs:
+    - name: Radarr
+      config: radarr
+      port: 7878
+      api: v3
+      category: movies
+      plex: true
+      root_folders:
+        - {path: /data/PlexLibrary/Movies}
+    - name: Lidarr
+      config: lidarr
+      port: 8686
+      api: v1
+      category: music
+      plex: true
+      root_folders:
+        - {path: /data/PlexLibrary/music, name: Music, quality: Standard, metadata: Standard}
+  prowlarr:
+    apps:
+      - {name: Radarr, implementation: Radarr, url: "http://radarr:7878"}
+      - {name: Lidarr, implementation: Lidarr, url: "http://lidarr:8686"}
+    # Apps taken out of the stack; removed from Prowlarr if still there.
+    remove_apps: [Chaptarr]
+    # An indexer uses a proxy when it carries the proxy's tag.
+    proxies:
+      - {name: FlareSolverr, implementation: FlareSolverr, tag: flaresolverr,
+         fields: {host: "http://flaresolverr:8191/"}}
+      - {name: VPN, implementation: Http, tag: vpn,
+         fields: {host: gluetun, port: 8888}}
+  seerr:
+    radarr_host: radarr
+    radarr_port: 7878
+    quality: HD-1080p
+    root_folder: /data/PlexLibrary/Movies
+    external_url: "http://media-home:7878"
+
+media_images:
+  plex: plexinc/pms-docker:latest
+  gluetun: qmcgaw/gluetun:v3
+  qbittorrent: lscr.io/linuxserver/qbittorrent:latest
+  prowlarr: lscr.io/linuxserver/prowlarr:latest
+  flaresolverr: ghcr.io/flaresolverr/flaresolverr:latest
+  radarr: lscr.io/linuxserver/radarr:latest
+  lidarr: lscr.io/linuxserver/lidarr:latest
+  seerr: ghcr.io/seerr-team/seerr:latest

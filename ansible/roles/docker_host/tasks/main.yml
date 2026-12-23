@@ -1,0 +1,21 @@
+# Docker for a lab target that runs compose stacks (media, music). Ubuntu's
+# own packages: docker is only a runtime here, and these update with the rest
+# of the system. nfs-common, because the stacks mount the NAS as docker NFS
+# volumes.
+- name: Check this is Ubuntu
+  ansible.builtin.assert:
+    that: ansible_distribution == 'Ubuntu'
+    fail_msg: role docker_host is written for Ubuntu
+
+- name: Docker and the NFS client
+  ansible.builtin.apt:
+    name: [docker.io, docker-compose-v2, nfs-common]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Docker running at boot
+  ansible.builtin.systemd:
+    name: docker
+    state: started
+    enabled: true
