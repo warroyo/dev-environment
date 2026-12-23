@@ -1,0 +1,10 @@
+music_root: /opt/music
+music_project: music
+music_tz: America/Denver
+music_image: ghcr.io/music-assistant/server:stable
+
+# Lidarr's root folder on the NAS, mounted read-only: Music Assistant only
+# plays it. Synology exports subfolders of the share as well.
+music_nas_host: 10.10.2.2
+music_nas_path: /volume1/media-share/PlexLibrary/music
+music_nfs_opts: "addr={{ music_nas_host }},nfsvers=3,ro,hard,nolock"

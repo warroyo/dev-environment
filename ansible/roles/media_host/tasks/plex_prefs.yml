@@ -1,0 +1,82 @@
+# Plex's settings live in Preferences.xml, which Plex rewrites from memory when
+# it stops. So: read, and only if a value differs, stop Plex, edit the file,
+# start Plex.
+- name: Plex preferences file
+  ansible.builtin.set_fact:
+    media_plex_prefs: "{{ media_root }}/config/plex/Library/Application Support/Plex Media Server/Preferences.xml"
+
+- name: Read Plex's settings
+  ansible.builtin.command:
+    argv: [python3, -c, "{{ media_plex_prefs_py }}", read, "{{ media_plex_prefs }}",
+           "{{ media_plex_prefs_wanted.keys() | list | to_json }}"]
+  register: media_plex_now
+  changed_when: false
+  check_mode: false
+
+- name: Apply Plex's settings
+  when: (media_plex_now.stdout | from_json) != media_plex_prefs_wanted
+  block:
+    - name: Stop Plex
+      ansible.builtin.command:
+        cmd: docker compose -p {{ media_project }} stop plex
+        chdir: "{{ media_root }}"
+
+    - name: Write the settings
+      ansible.builtin.command:
+        argv: [python3, -c, "{{ media_plex_prefs_py }}", write, "{{ media_plex_prefs }}",
+               "{{ media_plex_prefs_wanted | to_json }}"]
+
+    - name: Start Plex
+      ansible.builtin.command:
+        cmd: docker compose -p {{ media_project }} start plex
+        chdir: "{{ media_root }}"
+
+    - name: Wait for Plex
+      ansible.builtin.uri:
+        url: http://127.0.0.1:32400/identity
+      register: media_plex_up
+      until: media_plex_up.status == 200
+      retries: 20
+      delay: 3
+
+# Libraries need the server's own token, which exists once it is claimed.
+- name: Read the server's token
+  ansible.builtin.command:
+    argv: [python3, -c, "{{ media_plex_prefs_py }}", read, "{{ media_plex_prefs }}", '["PlexOnlineToken"]']
+  register: media_plex_token_cmd
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Say why libraries are skipped
+  ansible.builtin.debug:
+    msg: Plex is not claimed yet, so no libraries. Claim it, then run ./play media --tags plex.
+  when: (media_plex_token_cmd.stdout | from_json).PlexOnlineToken == ''
+
+- name: Plex libraries
+  when: (media_plex_token_cmd.stdout | from_json).PlexOnlineToken != ''
+  vars:
+    media_plex_token: "{{ (media_plex_token_cmd.stdout | from_json).PlexOnlineToken }}"
+  block:
+    - name: List libraries
+      ansible.builtin.uri:
+        url: http://127.0.0.1:32400/library/sections
+        headers: {X-Plex-Token: "{{ media_plex_token }}", Accept: application/json}
+      register: media_plex_sections
+      no_log: true
+
+    - name: Add missing libraries
+      ansible.builtin.uri:
+        url: >-
+          http://127.0.0.1:32400/library/sections?{{ {'name': item.title, 'type': item.type,
+          'agent': item.agent, 'scanner': item.scanner, 'language': 'en-US',
+          'location': item.path} | urlencode }}
+        method: POST
+        headers: {X-Plex-Token: "{{ media_plex_token }}"}
+      loop: "{{ media_plex_libraries }}"
+      loop_control:
+        label: "{{ item.title }}"
+      when: >-
+        item.title not in (media_plex_sections.json.MediaContainer.Directory | default([])
+                           | map(attribute='title') | list)
+      changed_when: true

@@ -1,0 +1,8 @@
+# Managed by dev-environment ansible (role lab_homepage). Do not edit here.
+title: Home lab
+headerStyle: clean
+statusStyle: dot
+layout:
+{% for g in lab_homepage_groups %}
+  {{ g.name }}: {style: row, columns: 4}
+{% endfor %}

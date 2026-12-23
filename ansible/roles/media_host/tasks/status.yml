@@ -1,0 +1,33 @@
+# Read-only: container states, and the last log lines of any that are not
+# running. `agent` is not in the docker group (that is root by another name),
+# so this is how to see the stack without the admin alias:
+#   ./play media --tags status
+#   ./play media --tags status -e '{"media_status_logs": ["radarr"]}'   # logs of a running one too
+- name: Container states
+  ansible.builtin.command:
+    cmd: docker compose -p {{ media_project }} ps -a --format '{{ '{{' }}.Name{{ '}}' }} {{ '{{' }}.State{{ '}}' }} {{ '{{' }}.Status{{ '}}' }}'
+    chdir: "{{ media_root }}"
+  register: media_ps
+  changed_when: false
+  check_mode: false
+
+- name: Show container states
+  ansible.builtin.debug:
+    msg: "{{ media_ps.stdout_lines }}"
+
+- name: Logs of containers that are not running
+  ansible.builtin.shell: |
+    docker compose -p {{ media_project }} ps -a --format '{{ '{{' }}.Service{{ '}}' }} {{ '{{' }}.State{{ '}}' }}' \
+      | awk -v extra=" {{ media_status_logs | default([]) | join(' ') }} " \
+            '$2 != "running" || index(extra, " " $1 " ") {print $1}' \
+      | while read -r s; do echo "== $s"; docker compose -p {{ media_project }} logs --tail 25 "$s" 2>&1; done
+  args:
+    chdir: "{{ media_root }}"
+  register: media_bad_logs
+  changed_when: false
+  check_mode: false
+
+- name: Show those logs
+  ansible.builtin.debug:
+    msg: "{{ media_bad_logs.stdout_lines }}"
+  when: media_bad_logs.stdout | length > 0

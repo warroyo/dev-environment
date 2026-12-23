@@ -1,0 +1,132 @@
+# Managed by dev-environment ansible (role media_host). Do not edit here.
+# See docs/media-host.md.
+#
+# Only qBittorrent sits behind the VPN, sharing Gluetun's network: if the
+# tunnel drops, it has no route out at all. Everything else stays on the plain
+# network, so the *arr apps and Seerr keep working without the VPN. Prowlarr
+# can still send a given indexer through the tunnel with Gluetun's HTTP proxy
+# (http://gluetun:8888).
+#
+# /data is the NAS share, one NFS volume for every container: torrents/ and
+# PlexLibrary/ are one filesystem, so imports are hardlinks, not copies.
+
+x-lsio: &lsio
+  PUID: "{{ media_puid }}"
+  PGID: "{{ media_pgid }}"
+  TZ: "{{ media_tz }}"
+
+services:
+  # Host networking: Plex's LAN discovery (GDM) and local-network detection
+  # need it. No hardware transcoding on this box; clients direct-play.
+  plex:
+    image: {{ media_images.plex }}
+    container_name: plex
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: "{{ media_tz }}"
+      PLEX_UID: "{{ media_puid }}"
+      PLEX_GID: "{{ media_pgid }}"
+    volumes:
+      - ./config/plex:/config
+      - ./transcode:/transcode
+      - data:/data:ro
+
+  gluetun:
+    image: {{ media_images.gluetun }}
+    container_name: gluetun
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    devices: [/dev/net/tun:/dev/net/tun]
+    volumes:
+      - ./config/gluetun:/gluetun
+    environment:
+      TZ: "{{ media_tz }}"
+      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_TYPE: wireguard
+      WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY}
+      SERVER_COUNTRIES: "{{ media_vpn_countries }}"
+      PORT_FORWARD_ONLY: "on"
+      VPN_PORT_FORWARDING: "on"
+      # Hands the forwarded port to qBittorrent through its Web API. The call
+      # has no credentials, so qBittorrent must skip auth for localhost
+      # (Options > Web UI > Bypass authentication for clients on localhost).
+{% raw %}
+      VPN_PORT_FORWARDING_UP_COMMAND: >-
+        /bin/sh -c 'wget -O- --retry-connrefused --post-data
+        "json={\"listen_port\":{{PORT}},\"current_network_interface\":\"{{VPN_INTERFACE}}\",\"random_port\":false,\"upnp\":false}"
+        http://127.0.0.1:8080/api/v2/app/setPreferences 2>&1'
+{% endraw %}
+      HTTPPROXY: "on"
+    ports:
+      - 8080:8080   # qBittorrent Web UI
+
+  qbittorrent:
+    image: {{ media_images.qbittorrent }}
+    container_name: qbittorrent
+    restart: unless-stopped
+    network_mode: service:gluetun
+    depends_on:
+      gluetun: {condition: service_healthy}
+    environment:
+      <<: *lsio
+      WEBUI_PORT: "8080"
+    volumes:
+      - ./config/qbittorrent:/config
+      - data:/data
+
+  prowlarr:
+    image: {{ media_images.prowlarr }}
+    container_name: prowlarr
+    restart: unless-stopped
+    environment: *lsio
+    volumes:
+      - ./config/prowlarr:/config
+    ports: [9696:9696]
+
+  flaresolverr:
+    image: {{ media_images.flaresolverr }}
+    container_name: flaresolverr
+    restart: unless-stopped
+    environment:
+      TZ: "{{ media_tz }}"
+
+  radarr:
+    image: {{ media_images.radarr }}
+    container_name: radarr
+    restart: unless-stopped
+    environment: *lsio
+    volumes:
+      - ./config/radarr:/config
+      - data:/data
+    ports: [7878:7878]
+
+  lidarr:
+    image: {{ media_images.lidarr }}
+    container_name: lidarr
+    restart: unless-stopped
+    environment: *lsio
+    volumes:
+      - ./config/lidarr:/config
+      - data:/data
+    ports: [8686:8686]
+
+  seerr:
+    image: {{ media_images.seerr }}
+    container_name: seerr
+    restart: unless-stopped
+    init: true
+    environment:
+      TZ: "{{ media_tz }}"
+    volumes:
+      - ./config/seerr:/app/config
+    ports: [5055:5055]
+
+
+volumes:
+  data:
+    driver: local
+    driver_opts:
+      type: nfs
+      o: "{{ media_nfs_opts }}"
+      device: ":{{ media_nas_export }}"

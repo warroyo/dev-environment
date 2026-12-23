@@ -1,0 +1,72 @@
+- name: Project folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: ["{{ music_root }}", "{{ music_root }}/data"]
+
+# One-time migration or restore: unpack a tarball of Music Assistant's state
+# (taken from the server) into data/, but only while data/ is empty, so a
+# re-run never overwrites live state.
+#   ./play music -e music_seed=/path/on/server/ma-data.tar.gz
+- name: Look at the state folder
+  ansible.builtin.find:
+    paths: "{{ music_root }}/data"
+    file_type: any
+    hidden: true
+  register: music_data_files
+  when: music_seed is defined
+
+- name: Seed state from a tarball
+  ansible.builtin.unarchive:
+    src: "{{ music_seed }}"
+    dest: "{{ music_root }}/data"
+  when: music_seed is defined and music_data_files.matched == 0
+
+- name: Say why the seed was skipped
+  ansible.builtin.debug:
+    msg: "Not seeding: {{ music_root }}/data already has state. Empty it first to restore."
+  when: music_seed is defined and music_data_files.matched > 0
+
+- name: Compose file
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ music_root }}/compose.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Start the stack
+  ansible.builtin.command:
+    cmd: docker compose -p {{ music_project }} up -d --remove-orphans
+    chdir: "{{ music_root }}"
+  register: music_up
+  changed_when: music_up.stderr is search('Creat|Recreat|Start|Pull')
+
+- name: Container state
+  ansible.builtin.command:
+    cmd: docker compose -p {{ music_project }} ps -a --format '{{ '{{' }}.Name{{ '}}' }} {{ '{{' }}.State{{ '}}' }} {{ '{{' }}.Status{{ '}}' }}'
+    chdir: "{{ music_root }}"
+  register: music_ps
+  changed_when: false
+  check_mode: false
+  tags: [status]
+
+- name: Recent log lines
+  ansible.builtin.command: docker logs --tail 30 music-assistant
+  register: music_logs
+  changed_when: false
+  check_mode: false
+  tags: [status]
+
+- name: Show them
+  ansible.builtin.debug:
+    msg: "{{ (music_logs.stdout_lines + music_logs.stderr_lines)[-30:] }}"
+  tags: [status]
+
+- name: Report
+  ansible.builtin.debug:
+    msg: "{{ music_ps.stdout_lines + ['Music Assistant: http://' ~ inventory_hostname ~ ':8095'] }}"
+  tags: [status]

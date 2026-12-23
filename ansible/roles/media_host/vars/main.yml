@@ -1,0 +1,15 @@
+# Reads or sets attributes on Preferences.xml's root element. ElementTree keeps
+# every other attribute as it is.
+#   read  <file> <json list of names>   prints {name: value}
+#   write <file> <json {name: value}>   an empty value removes the attribute
+media_plex_prefs_py: |
+  import json, sys, xml.etree.ElementTree as ET
+  mode, path, arg = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
+  tree = ET.parse(path); root = tree.getroot()
+  if mode == "read":
+      print(json.dumps({k: root.get(k, "") for k in arg}))
+  else:
+      for k, v in arg.items():
+          if v: root.set(k, v)
+          elif k in root.attrib: del root.attrib[k]
+      tree.write(path, encoding="utf-8", xml_declaration=True)
