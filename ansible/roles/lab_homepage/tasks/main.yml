@@ -1,0 +1,37 @@
+- name: Project folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: ["{{ lab_homepage_root }}", "{{ lab_homepage_root }}/config"]
+
+- name: Homepage config
+  ansible.builtin.template:
+    src: "{{ item }}.yaml.j2"
+    dest: "{{ lab_homepage_root }}/config/{{ item }}.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [services, settings]
+
+- name: Compose file
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ lab_homepage_root }}/compose.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Start Homepage
+  ansible.builtin.command:
+    cmd: docker compose -p homepage up -d --remove-orphans
+    chdir: "{{ lab_homepage_root }}"
+  register: lab_homepage_up
+  changed_when: lab_homepage_up.stderr is search('Creat|Recreat|Start|Pull')
+
+- name: Report
+  ansible.builtin.debug:
+    msg: "Lab homepage: http://{{ inventory_hostname }}:{{ lab_homepage_port }}"
+  tags: [status]

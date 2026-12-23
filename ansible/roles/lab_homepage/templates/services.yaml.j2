@@ -1,0 +1,14 @@
+# Managed by dev-environment ansible (role lab_homepage). Do not edit here.
+# Edit lab_homepage_groups in the role's defaults instead.
+{% for g in lab_homepage_groups %}
+- {{ g.name }}:
+{% for s in g.services if s.href %}
+    - {{ s.name }}:
+        href: {{ s.href }}
+        icon: {{ s.icon }}
+        description: {{ s.desc }}
+{% if s.check is defined %}
+        siteMonitor: {{ s.check }}
+{% endif %}
+{% endfor %}
+{% endfor %}

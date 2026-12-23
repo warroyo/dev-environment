@@ -1,0 +1,52 @@
+# The lab's front page: every app on every machine, grouped by machine, with
+# an up/down dot for the ones the Pi can reach. Runs on the Raspberry Pi
+# (always on, low power, up while the bigger boxes restart). See
+# docs/lab-homepage.md.
+lab_homepage_root: /opt/homepage
+lab_homepage_image: ghcr.io/gethomepage/homepage:latest
+lab_homepage_port: 3000
+
+# Names that stay out of this repo, read on the server when the play runs: the
+# tailnet's MagicDNS suffix, and the Grafana Cloud stack URL.
+lab_tailnet: "{{ (lookup('pipe', 'tailscale status --json') | from_json).MagicDNSSuffix }}"
+lab_grafana_url: "{{ lookup('pipe', 'grep -ohE \"https://[a-z0-9-]+\\.grafana\\.net\" ' ~ lookup('env', 'HOME') ~ '/.secrets/grafana/dashboards.env | head -n1') }}"
+
+# LAN addresses for the up/down checks. The Pi is a tagged tailnet node, and
+# tagged nodes cannot open connections into the tailnet, so Homepage checks
+# over the LAN. Keep these fixed with DHCP reservations in UniFi.
+lab_lan:
+  media_home: 10.10.2.1
+  media_pi: 10.10.2.246
+  nas: 10.10.2.2
+  glkvm: 10.10.2.34
+  unifi: 10.10.2.254
+
+# Links open on your own device and use bare host names, which resolve both
+# ways: MagicDNS answers for tailnet machines when Tailscale is on, and the
+# UniFi gateway answers from DHCP host names on the LAN. The ubuntu-home apps
+# are the exception: tailscale serve publishes them on the tailnet only. `check` is what
+# Homepage probes from the Pi; leave it out where the Pi cannot reach.
+lab_homepage_groups:
+  - name: Watch · media-home
+    services:
+      - {name: Plex, href: "http://media-home:32400/web", icon: plex.png, desc: Movies and music, check: "http://{{ lab_lan.media_home }}:32400/identity"}
+      - {name: Seerr, href: "http://media-home:5055", icon: overseerr.png, desc: Requests, check: "http://{{ lab_lan.media_home }}:5055"}
+  - name: Manage · media-home
+    services:
+      - {name: Radarr, href: "http://media-home:7878", icon: radarr.png, desc: Movies, check: "http://{{ lab_lan.media_home }}:7878"}
+      - {name: Lidarr, href: "http://media-home:8686", icon: lidarr.png, desc: Music, check: "http://{{ lab_lan.media_home }}:8686"}
+      - {name: Prowlarr, href: "http://media-home:9696", icon: prowlarr.png, desc: Indexers, check: "http://{{ lab_lan.media_home }}:9696"}
+      - {name: qBittorrent, href: "http://media-home:8080", icon: qbittorrent.png, desc: "Torrents, behind the VPN", check: "http://{{ lab_lan.media_home }}:8080"}
+  - name: Music · media-pi
+    services:
+      - {name: Music Assistant, href: "http://media-pi:8095", icon: music-assistant.png, desc: Speakers and library, check: "http://{{ lab_lan.media_pi }}:8095"}
+  - name: Agents · ubuntu-home
+    services:
+      - {name: Second brain, href: "https://ubuntu-home.{{ lab_tailnet }}/", icon: obsidian.png, desc: The vault as a site}
+      - {name: Spanish tutor, href: "https://ubuntu-home.{{ lab_tailnet }}:8443/", icon: mdi-translate, desc: Typed practice}
+  - name: Infrastructure
+    services:
+      - {name: homeNAS, href: "http://homeNAS:5000", icon: synology.png, desc: Synology DSM, check: "http://{{ lab_lan.nas }}:5000"}
+      - {name: UniFi, href: "https://unifi", icon: unifi.png, desc: Network, check: "https://{{ lab_lan.unifi }}"}
+      - {name: glkvm, href: "https://glkvm", icon: mdi-monitor-dashboard, desc: KVM over IP, check: "https://{{ lab_lan.glkvm }}"}
+      - {name: Grafana, href: "{{ lab_grafana_url }}", icon: grafana.png, desc: Lab dashboards and alerts}

@@ -1,0 +1,13 @@
+# Managed by dev-environment ansible (role lab_homepage). Do not edit here.
+services:
+  homepage:
+    image: {{ lab_homepage_image }}
+    container_name: homepage
+    restart: unless-stopped
+    environment:
+      # Reached by several names (LAN IP, short name, MagicDNS name) on the
+      # LAN and the tailnet only, so the host check is off.
+      HOMEPAGE_ALLOWED_HOSTS: "*"
+    volumes:
+      - ./config:/app/config
+    ports: ["{{ lab_homepage_port }}:3000"]
