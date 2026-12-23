@@ -4,12 +4,13 @@
 # locally — `gh project item-list` costs far more of the hourly point budget
 # for the same data, which matters when a session reads the board repeatedly.
 #
-# Usage: backlog-list [-s status] [-p priority] [-k kind] [-a area]
-#                     [-q text] [-A] [-v] [-j]
+# Usage: backlog-list [-s status] [-p priority] [-k kind] [-c category]
+#                     [-a area] [-q text] [-A] [-v] [-j]
 #
 #   -s  Status    only this status (default: everything except Done)
 #   -p  Priority  only this priority
 #   -k  Kind      only this kind
+#   -c  Category  only categories containing this text (-c tech, -c deliv)
 #   -a  Area      only areas containing this text
 #   -q  text      only items whose title or body contains this text
 #   -A            include Done items
@@ -25,16 +26,17 @@ OWNER="${BACKLOG_OWNER:-@me}"
 PROJECT="${BACKLOG_PROJECT:-3}"
 
 usage() {
-  sed -n '7,17p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '7,18p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
-status="" priority="" kind="" area="" text="" all=0 verbose=0 json=0
-while getopts "s:p:k:a:q:Avjh" opt; do
+status="" priority="" kind="" category="" area="" text="" all=0 verbose=0 json=0
+while getopts "s:p:k:c:a:q:Avjh" opt; do
   case "$opt" in
     s) status="$OPTARG" ;;
     p) priority="$OPTARG" ;;
     k) kind="$OPTARG" ;;
+    c) category="$OPTARG" ;;
     a) area="$OPTARG" ;;
     q) text="$OPTARG" ;;
     A) all=1 ;;
@@ -77,7 +79,7 @@ query($number: Int!, $cursor: String) {
 }'
 
 # Flatten each item to {id, content_id, title, body, url, status, priority,
-# kind, area}, filter, then order by status (board order) and priority.
+# kind, category, area}, filter, then order by status (board order) and priority.
 filter='
 def lc: (. // "") | ascii_downcase;
 def has($needle): ($needle == "") or (lc | contains($needle | ascii_downcase));
@@ -87,11 +89,12 @@ def is($want): ($want == "") or (lc == ($want | ascii_downcase));
       .[$v.field.name | ascii_downcase] = ($v.name // $v.text))) as $f
   | { id, content_id: .content.id, title: .content.title, body: (.content.body // ""),
       url: (.content.url // null),
-      status: $f.status, priority: $f.priority, kind: $f.kind, area: $f.area }
+      status: $f.status, priority: $f.priority, kind: $f.kind, category: $f.category, area: $f.area }
   | select(.status | is($status))
   | select(($all == "1") or ($status != "") or ((.status | lc) != "done"))
   | select(.priority | is($priority))
   | select(.kind | is($kind))
+  | select(.category | has($category))
   | select(.area | has($area))
   | select((.title | has($text)) or (.body | has($text)))
 ]
@@ -103,7 +106,7 @@ def is($want): ($want == "") or (lc == ($want | ascii_downcase));
 | if $json == "1" then .
   else
     "[\(.status // "no status")] \(.title)"
-    + "  (" + ([.kind, .priority, .area] | map(select(. != null and . != "")) | join(", ")) + ")"
+    + "  (" + ([.category, .kind, .priority, .area] | map(select(. != null and . != "")) | join(", ")) + ")"
     + "  \(.content_id)"
     + (if .url then "\n    \(.url)" else "" end)
     + (if $verbose == "1" and .body != "" then "\n" + (.body | split("\n") | map("    " + .) | join("\n")) + "\n" else "" end)
@@ -116,7 +119,7 @@ raw_flag=(-r)
 # array the filter expects. (gh grew --slurp for this only in later releases.)
 gh api graphql --paginate -F number="$PROJECT" -f query="$query" \
   | jq -s "${raw_flag[@]}" \
-      --arg status "$status" --arg priority "$priority" --arg kind "$kind" \
+      --arg status "$status" --arg priority "$priority" --arg kind "$kind" --arg category "$category" \
       --arg area "$area" --arg text "$text" \
       --arg all "$all" --arg verbose "$verbose" --arg json "$json" \
       "$filter"

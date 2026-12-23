@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Change the fields of an existing backlog topic (server only): status,
-# priority, kind, area. backlog-add sets these only at creation; this is the
+# priority, kind, category, area. backlog-add sets these only at creation; this is the
 # edit path, so triage never needs a hand-written GraphQL mutation.
 #
-# Usage: backlog-set [-s status] [-p priority] [-k kind] [-a area] <topic>
+# Usage: backlog-set [-s status] [-p priority] [-k kind] [-c category]
+#                    [-a area] <topic>
 #
 #   -s  Status    Inbox, Next, In Progress, Done
 #   -p  Priority  High, Medium, Low
 #   -k  Kind      Tech, Idea, Chore, Personal
+#   -c  Category  Homelab, Tech backlog, Deliverables, Personal
 #   -a  Area      free text: a repo or topic name
 #   <topic>       part of the topic's title (case-insensitive), or its DI_… id.
 #                 Must match exactly one item; Done topics are searched too.
@@ -20,16 +22,17 @@ OWNER="${BACKLOG_OWNER:-@me}"
 PROJECT="${BACKLOG_PROJECT:-3}"
 
 usage() {
-  sed -n '6,13p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '6,15p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
-status="" priority="" kind="" area="" area_set=0
-while getopts "s:p:k:a:h" opt; do
+status="" priority="" kind="" category="" area="" area_set=0
+while getopts "s:p:k:c:a:h" opt; do
   case "$opt" in
     s) status="$OPTARG" ;;
     p) priority="$OPTARG" ;;
     k) kind="$OPTARG" ;;
+    c) category="$OPTARG" ;;
     a) area="$OPTARG" area_set=1 ;;
     *) usage ;;
   esac
@@ -37,8 +40,8 @@ done
 shift $((OPTIND - 1))
 topic="$*"
 [ -n "${topic//[[:space:]]/}" ] || usage
-if [ -z "$status$priority$kind" ] && [ "$area_set" -eq 0 ]; then
-  echo "backlog-set: nothing to change; pass at least one of -s -p -k -a" >&2
+if [ -z "$status$priority$kind$category" ] && [ "$area_set" -eq 0 ]; then
+  echo "backlog-set: nothing to change; pass at least one of -s -p -k -c -a" >&2
   usage
 fi
 
@@ -104,7 +107,7 @@ set_field() { # <alias> <field-id> <value-literal>
 
 # Resolve every option before sending anything, so a typo changes nothing.
 mutations="" summary="" i=0
-for pair in "Status=$status" "Priority=$priority" "Kind=$kind"; do
+for pair in "Status=$status" "Priority=$priority" "Kind=$kind" "Category=$category"; do
   name="${pair%%=*}" value="${pair#*=}"
   [ -n "$value" ] || continue
   fid="$(field_id "$name")"

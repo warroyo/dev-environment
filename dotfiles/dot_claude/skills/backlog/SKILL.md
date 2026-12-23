@@ -15,7 +15,7 @@ changes an existing topic's fields. Do not call `gh project item-create` or
 `gh project item-edit` directly.
 
 ```
-backlog-add [-s status] [-p priority] [-k kind] [-a area] [-b body|-] [-u url] [title]
+backlog-add [-s status] [-p priority] [-k kind] [-c category] [-a area] [-b body|-] [-u url] [title]
 ```
 
 | Flag | Field | Values |
@@ -23,6 +23,7 @@ backlog-add [-s status] [-p priority] [-k kind] [-a area] [-b body|-] [-u url] [
 | `-s` | Status | `Inbox` (default), `Next`, `In Progress`, `Done` |
 | `-p` | Priority | `High`, `Medium`, `Low` |
 | `-k` | Kind | `Tech`, `Idea`, `Chore`, `Personal` |
+| `-c` | Category | `Homelab`, `Tech backlog`, `Deliverables`, `Personal` |
 | `-a` | Area | free text: a repo or topic name |
 
 ## Reading the backlog
@@ -33,12 +34,12 @@ one cheap query; do not use `gh project item-list`, which burns the hourly
 API budget.
 
 ```
-backlog-list [-s status] [-p priority] [-k kind] [-a area] [-q text] [-A] [-v] [-j]
+backlog-list [-s status] [-p priority] [-k kind] [-c category] [-a area] [-q text] [-A] [-v] [-j]
 ```
 
 - No flags: every topic that is not Done, ordered In Progress, Next, Inbox,
   then by priority.
-- `-s next`, `-k idea`, `-a gpu-lab` (substring), `-q spiffe` (title or body)
+- `-s next`, `-k idea`, `-c homelab` (substring), `-a gpu-lab` (substring), `-q spiffe` (title or body)
   narrow it. Matching is case-insensitive.
 - `-v` adds each body, which is where the sub-task checklists are. Use it when
   the question is about what is left inside a topic.
@@ -85,7 +86,7 @@ say so — moving the topic to Done is his call.
 To reprioritize, move a topic between statuses, or fix its kind or area:
 
 ```
-backlog-set [-s status] [-p priority] [-k kind] [-a area] <topic>
+backlog-set [-s status] [-p priority] [-k kind] [-c category] [-a area] <topic>
 ```
 
 `<topic>` matches the same way as for `backlog-subtask`. Option names are
@@ -117,6 +118,14 @@ Create a new item only when no existing topic fits.
    - **Kind**: `Tech` for code, infra, or tooling work; `Idea` for something to
      explore, not yet a task; `Chore` for maintenance and admin; `Personal`
      for anything outside tech.
+   - **Category**: always set one; it is how the board's views are split.
+     `Homelab` for the home lab, dev-environment, local AI, content-curator
+     and his own tooling; `Tech backlog` for work-side tech he wants to dig
+     into (VCF, VKS, Supervisor, addons, upstream bugs, experiments, demos,
+     client-lab tooling); `Deliverables` for work output someone is waiting
+     on or will receive (customer asks, talks, training, pitches, reviews,
+     blog posts); `Personal` for anything outside tech. Pass the full name
+     (`-c "Tech backlog"`).
    - **Area**: the repo name when the item is about a repo (default to the
      current repo if the item came out of work in it), otherwise a short topic.
      Leave it off when nothing fits.
@@ -128,7 +137,7 @@ Create a new item only when no existing topic fits.
    heredoc so nothing in it gets expanded. Without `-b -` stdin is ignored and
    the heredoc is silently dropped:
    ```
-   backlog-add -k Tech -a dev-environment -b - "Reproducible server bootstrap" <<'EOF'
+   backlog-add -k Tech -c Homelab -a dev-environment -b - "Reproducible server bootstrap" <<'EOF'
    An unpinned install picked up a breaking release once already.
 
    - [ ] Pin the chezmoi version in `provision/server-bootstrap.sh`
