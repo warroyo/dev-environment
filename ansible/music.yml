@@ -1,0 +1,10 @@
+# The Raspberry Pi: Music Assistant, reading the NAS music library, and the
+# lab homepage (role lab_homepage, docs/lab-homepage.md). Hosts are the tailnet peers tagged tag:music. Run it with
+# ./play music. See docs/music-host.md.
+- name: Music host
+  hosts: music
+  become: true
+  roles:
+    - docker_host
+    - music_host
+    - lab_homepage

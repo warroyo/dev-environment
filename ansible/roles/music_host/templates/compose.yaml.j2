@@ -1,0 +1,24 @@
+# Managed by dev-environment ansible (role music_host). Do not edit here.
+# See docs/music-host.md.
+services:
+  # Host networking: Music Assistant finds speakers (AirPlay, Chromecast,
+  # Sonos and others) with mDNS and streams to them, which needs the host's
+  # network. Web UI on :8095.
+  music-assistant:
+    image: {{ music_image }}
+    container_name: music-assistant
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: "{{ music_tz }}"
+    volumes:
+      - ./data:/data
+      - music:/media/music:ro
+
+volumes:
+  music:
+    driver: local
+    driver_opts:
+      type: nfs
+      o: "{{ music_nfs_opts }}"
+      device: ":{{ music_nas_path }}"
