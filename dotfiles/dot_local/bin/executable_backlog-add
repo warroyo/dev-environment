@@ -4,12 +4,13 @@
 # exactly one place that knows the project number, the field names, and the
 # name -> id lookups the Projects API insists on.
 #
-# Usage: backlog-add [-s status] [-p priority] [-k kind] [-a area]
-#                    [-b body|-] [-u issue-or-pr-url] [title]
+# Usage: backlog-add [-s status] [-p priority] [-k kind] [-c category]
+#                    [-a area] [-b body|-] [-u issue-or-pr-url] [title]
 #
 #   -s  Status    Inbox (default), Next, In Progress, Done
 #   -p  Priority  High, Medium, Low
 #   -k  Kind      Tech, Idea, Chore, Personal
+#   -c  Category  Homelab, Tech backlog, Deliverables, Personal
 #   -a  Area      free text: a repo or topic name
 #   -b  body      markdown body for a draft item; `-b -` reads it from stdin
 #                 (stdin is never read unless asked for this way)
@@ -31,16 +32,17 @@ OWNER="${BACKLOG_OWNER:-@me}"
 PROJECT="${BACKLOG_PROJECT:-3}"
 
 usage() {
-  sed -n '7,17p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '7,18p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
-status="Inbox" priority="" kind="" area="" body="" url=""
-while getopts "s:p:k:a:b:u:h" opt; do
+status="Inbox" priority="" kind="" category="" area="" body="" url=""
+while getopts "s:p:k:c:a:b:u:h" opt; do
   case "$opt" in
     s) status="$OPTARG" ;;
     p) priority="$OPTARG" ;;
     k) kind="$OPTARG" ;;
+    c) category="$OPTARG" ;;
     a) area="$OPTARG" ;;
     b) body="$OPTARG" ;;
     u) url="$OPTARG" ;;
@@ -117,7 +119,7 @@ option_id() {
 # Resolve everything BEFORE creating the item, so a typo in an option name
 # fails cleanly instead of leaving a half-labelled item on the board.
 declare -a select_fields=() select_options=()
-for pair in "Status=$status" "Priority=$priority" "Kind=$kind"; do
+for pair in "Status=$status" "Priority=$priority" "Kind=$kind" "Category=$category"; do
   name="${pair%%=*}" value="${pair#*=}"
   [ -n "$value" ] || continue
   fid="$(field_id "$name")"
@@ -194,5 +196,6 @@ fi
 summary="Status=${status}"
 [ -n "$priority" ] && summary+=", Priority=${priority}"
 [ -n "$kind" ] && summary+=", Kind=${kind}"
+[ -n "$category" ] && summary+=", Category=${category}"
 [ -n "$area" ] && summary+=", Area=${area}"
 printf 'added: %s [%s]\n' "${url:-$title}" "$summary"
