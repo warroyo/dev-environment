@@ -36,6 +36,11 @@ does not support. Groups decide what is loaded together:
 | `small` | `qwen3.8-27b`, `qwen3.6-35b-a3b` | Both stay loaded side by side; loading either unloads `big` |
 | `embed` | `qwen3-embedding-0.6b` | Persistent: no other group unloads it, and loading it unloads nothing. Preloaded next to Flash-Next, in the ~13 GiB it leaves free |
 
+Flash-Next also reads images: its `mmproj-BF16.gguf` projector is passed with
+`--mmproj`. Clients send `image_url` parts to `local-qwen`. The other chat models
+are served text-only, so an image request that LiteLLM falls back to the 35B with
+fails there.
+
 ```sh
 curl http://evo-x2:8080/v1/models                     # what is configured
 curl http://evo-x2:8080/running                       # what is loaded
