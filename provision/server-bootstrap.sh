@@ -1237,6 +1237,18 @@ install_content_curator || true
 source "${SCRIPT_DIR}/lib/spanish-tutor.sh"
 log "Installing the Spanish tutor"
 install_spanish_tutor || true
+# Built on this box from a pinned ref of a private repo. The backups are updated
+# only once they are set up, because their password must be saved by hand.
+# See docs/outfit-picker.md.
+# shellcheck source=lib/outfit-picker.sh
+source "${SCRIPT_DIR}/lib/outfit-picker.sh"
+log "Installing the outfit picker"
+install_outfit_picker || true
+if [ -s "${OUTFIT_PICKER_SECRETS_DIR}/restic-password" ]; then
+  install_outfit_picker_backup || true
+else
+  log "  no backups yet — run provision/outfit-picker-backup-setup.sh"
+fi
 # Public images only; needs `gh auth login` the first time to register its
 # read-only deploy key. See docs/second-brain-site.md.
 # shellcheck source=lib/second-brain-site.sh

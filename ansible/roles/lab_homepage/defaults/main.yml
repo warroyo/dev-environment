@@ -44,6 +44,7 @@ lab_homepage_groups:
     services:
       - {name: Second brain, href: "https://ubuntu-home.{{ lab_tailnet }}/", icon: obsidian.png, desc: The vault as a site}
       - {name: Spanish tutor, href: "https://ubuntu-home.{{ lab_tailnet }}:8443/", icon: mdi-translate, desc: Typed practice}
+      - {name: Outfit picker, href: "https://ubuntu-home.{{ lab_tailnet }}:8444/", icon: mdi-hanger, desc: Wardrobe and outfits}
   - name: Infrastructure
     services:
       - {name: homeNAS, href: "http://homeNAS:5000", icon: synology.png, desc: Synology DSM, check: "http://{{ lab_lan.nas }}:5000"}

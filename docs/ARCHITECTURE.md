@@ -294,6 +294,7 @@ hand.
 |---|---|---|---|
 | Content curator | `127.0.0.1:8090` | loopback; agents through the LiteLLM MCP gateway | [content-curator.md](content-curator.md) |
 | Spanish tutor | `127.0.0.1:8096` | loopback, and `https://ubuntu-home.<tailnet>.ts.net:8443/` from the phone | [spanish-tutor.md](spanish-tutor.md) |
+| Outfit picker | `8097` on `127.0.0.1` and the LAN address | home Wi-Fi and the wired lab network over HTTP, and `https://ubuntu-home.<tailnet>.ts.net:8444/` | [outfit-picker.md](outfit-picker.md) |
 | Second-brain site | `127.0.0.1:8098` | loopback, and `https://ubuntu-home.<tailnet>.ts.net/` from the phone | [second-brain-site.md](second-brain-site.md) |
 
 The Spanish tutor is the lab's first `tailscale serve`: it publishes a loopback

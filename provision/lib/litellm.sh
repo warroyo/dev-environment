@@ -90,11 +90,12 @@ REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 # tailnet address (the repo is public).
 LITELLM_UPSTREAM="${LITELLM_UPSTREAM:-http://evo-x2:8080/v1}"
 # Clients that get a virtual key: Hermes's two profiles, scripts, and the
-# content curator (github.com/warroyo/content-curator) and the Spanish tutor
-# (github.com/warroyo/spanish-tutor). Open WebUI joins when it is installed.
+# content curator (github.com/warroyo/content-curator), the Spanish tutor
+# (github.com/warroyo/spanish-tutor) and the outfit picker
+# (github.com/warroyo/outfit-picker). Open WebUI joins when it is installed.
 # claude-code is Claude Code on this box, which uses LiteLLM for MCP only;
 # ask-qwen is the one-shot helper Claude pipes big inputs into (docs/local-ai.md).
-LITELLM_CLIENTS="${LITELLM_CLIENTS:-hermes-lab hermes-restricted scripts content-curator claude-code ask-qwen spanish-tutor}"
+LITELLM_CLIENTS="${LITELLM_CLIENTS:-hermes-lab hermes-restricted scripts content-curator claude-code ask-qwen spanish-tutor outfit-picker}"
 
 # MCP servers behind the gateway (see MCP GATEWAY above): name|url|token file|description.
 # The content curator's token file and port are set in lib/content-curator.sh;
