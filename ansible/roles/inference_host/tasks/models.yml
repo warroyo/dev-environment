@@ -1,3 +1,11 @@
+- name: Delete models that are no longer served
+  ansible.builtin.file:
+    path: "{{ inference_models_dir }}/{{ item }}"
+    state: absent
+  loop: "{{ inference_models_retired }}"
+  # A name that is still in use is never deleted, whatever the list says.
+  when: item not in (inference_models | map(attribute='name') | list)
+
 - name: Create the models directory
   ansible.builtin.file:
     path: "{{ inference_models_dir }}"
