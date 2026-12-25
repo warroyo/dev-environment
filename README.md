@@ -30,6 +30,7 @@ picture, then follow the setup doc for whichever machine you're on.
 | Local AI on the server (LiteLLM, Hermes) | part of `server-bootstrap.sh`, or `provision/local-ai-setup.sh` alone | [`docs/local-ai.md`](docs/local-ai.md) |
 | Content curator on the server | part of `server-bootstrap.sh`, or `provision/content-curator-setup.sh` alone | [`docs/content-curator.md`](docs/content-curator.md) |
 | Spanish tutor on the server | part of `server-bootstrap.sh`, or `provision/spanish-tutor-setup.sh` alone | [`docs/spanish-tutor.md`](docs/spanish-tutor.md) |
+| Outfit picker on the server | part of `server-bootstrap.sh`, or `provision/outfit-picker-setup.sh` alone; backups: `provision/outfit-picker-backup-setup.sh` | [`docs/outfit-picker.md`](docs/outfit-picker.md) |
 | Second-brain site on the server | part of `server-bootstrap.sh`, or `provision/second-brain-site-setup.sh` alone | [`docs/second-brain-site.md`](docs/second-brain-site.md) |
 | Lab metrics (Grafana Cloud) | `provision/metrics-setup.sh` on the server, `ansible/play inference --tags metrics` for targets | [`docs/lab-metrics.md`](docs/lab-metrics.md) |
 
@@ -124,6 +125,9 @@ not source paths — verify with `chezmoi ignored`.
   servers, per-key access, adding one
 - [`docs/content-curator.md`](docs/content-curator.md) — the feed curator on
   the server
+- [`docs/outfit-picker.md`](docs/outfit-picker.md) — the outfit picker web app:
+  build from a pinned ref, home Wi-Fi and tailnet access, nightly encrypted
+  backups to the NAS and Cloudflare R2
 - [`docs/spanish-tutor.md`](docs/spanish-tutor.md) — the Spanish tutor web app:
   build from a pinned ref, `tailscale serve` on the tailnet, nightly backup
 - [`docs/second-brain-site.md`](docs/second-brain-site.md) — the vault as a
