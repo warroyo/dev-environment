@@ -356,8 +356,10 @@ EOF
 #                       for the embedding model, so clients name a role rather
 #                       than a model.
 #
-# local-qwen falls back to the llama.cpp model if its engine fails, so a broken
-# Gufo release still leaves a local model answering. Both fallbacks are local.
+# local-qwen falls back to another llama.cpp chat model if group_vars serves
+# one. It serves none now (one chat model), so there is no fallback: a failed
+# request fails, instead of loading a second model that unloads Flash-Next. A
+# broken Gufo release is fixed by pinning the previous one.
 #
 # Timeouts are long on purpose: asking for a model that is not loaded makes
 # llama-swap stop one and start the other, and Flash-Next takes 1-2 minutes to

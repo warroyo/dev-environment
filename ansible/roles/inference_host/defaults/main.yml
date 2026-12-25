@@ -55,6 +55,8 @@ inference_models_dir: /models
 # Each entry: name (a directory under models_dir), repo, revision (a commit,
 # never a branch), include (patterns passed to `hf download --include`).
 inference_models: []
+# Names of model directories under models_dir that are no longer used: deleted.
+inference_models_retired: []
 # Hours a single download may take before the play gives up on it.
 inference_model_download_hours: 6
 

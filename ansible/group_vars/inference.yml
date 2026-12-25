@@ -1,12 +1,11 @@
-# The EVO-X2 during the model bake-off (2026-10). The three candidates and why
-# are in the vault note "EVO-X2 inference server".
+# The EVO-X2 serves one chat model, Qwen3.8 Flash-Next, and one embedding model.
+# The 2026-10 bake-off candidates and why are in the vault note "EVO-X2
+# inference server"; the two that lost are in inference_models_retired.
 
 inference_gpu_users:
   - "{{ lookup('env', 'USER') }}"
 
-# The Qwen3.8 revisions are the ones Gufo's own model guides pin. Qwen3.6
-# 35B-A3B is not a Gufo model, so it runs on the llama.cpp build; its GGUF
-# carries the MTP head.
+# The Qwen3.8 revision is the one Gufo's own model guide pins.
 inference_models:
   - name: qwen3.8-flash-next
     repo: unsloth/Qwen3.8-Flash-Next-GGUF
@@ -15,39 +14,31 @@ inference_models:
       - "UD-Q4_K_XL/*"                                  # 4 shards, ~103.5 GiB
       - "MTP/mtp-Qwen3.8-Flash-Next-shared-Q8_0.gguf"   # 2.5 GiB draft head
       - "mmproj-BF16.gguf"                              # 0.9 GiB, image input
-  - name: qwen3.8-27b
-    repo: unsloth/Qwen3.8-27B-GGUF
-    revision: 4ca720788d1e01f1bff70c033e0d0028fd02e502
-    include:
-      - "Qwen3.8-27B-UD-Q8_K_XL.gguf"                   # 29.2 GiB
-  - name: qwen3.8-27b-dflash2
-    repo: z-lab/Qwen3.8-27B-DFlash2-GGUF
-    revision: 2d9571f8ce46e151f61c6499c99dee6079e1d610
-    include:
-      - "Qwen3.8-27B-DFlash2-Q4_K_M.gguf"
-  - name: qwen3.6-35b-a3b
-    repo: unsloth/Qwen3.6-35B-A3B-MTP-GGUF
-    revision: 5bc3e238d916f48a861bac2f8a1990a0e9b7e98d
-    include:
-      - "Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf"               # 21.2 GiB
   - name: qwen3-embedding-0.6b
     repo: Qwen/Qwen3-Embedding-0.6B-GGUF
     revision: 370f27d7550e0def9b39c1f16d3fbaa13aa67728
     include:
       - "Qwen3-Embedding-0.6B-Q8_0.gguf"                # 0.6 GiB
 
+# Bake-off models that are no longer served: their directories are deleted.
+# While they were served, LiteLLM fell back from local-qwen to the 35B, and
+# loading it unloaded Flash-Next. A request Flash-Next turned down (an image
+# before it had its projector) then swapped the two models back and forth,
+# reloading tens of GiB each time and cutting off replies. One chat model
+# means nothing to swap to.
+inference_models_retired:
+  - qwen3.8-27b
+  - qwen3.8-27b-dflash2
+  - qwen3.6-35b-a3b
+
 # What llama-swap serves. Clients send these names as `model`.
-# Flash-Next fills the box, so it runs alone. The two small models fit together
-# (~31 + ~21 GiB of weights) and stay loaded side by side. The embedding model
-# is in a persistent group: no other group unloads it and loading it unloads
-# nothing, so an embedding call never evicts Flash-Next. It fits in the ~13 GiB
+# Flash-Next fills the box, so it runs alone. The embedding model is in a
+# persistent group: no other group unloads it and loading it unloads nothing,
+# so an embedding call never evicts Flash-Next. It fits in the ~13 GiB
 # Flash-Next leaves free.
 llama_swap_groups:
   big:
     swap: true
-    exclusive: true
-  small:
-    swap: false
     exclusive: true
   embed:
     swap: false
@@ -72,25 +63,6 @@ llama_swap_models:
       - --mmproj /models/qwen3.8-flash-next/mmproj-BF16.gguf
       - --sessions 2
       - --context 131072
-  qwen3.8-27b:
-    engine: gufo
-    group: small
-    served_name: Qwen3.8-27B
-    model: qwen3.8-27b/Qwen3.8-27B-UD-Q8_K_XL.gguf
-    args:
-      - --speculative dflash2
-      - --dflash-model /models/qwen3.8-27b-dflash2/Qwen3.8-27B-DFlash2-Q4_K_M.gguf
-      - --sessions 2
-      - --context 65536
-  qwen3.6-35b-a3b:
-    engine: llama.cpp
-    group: small
-    model: qwen3.6-35b-a3b/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
-    args:
-      - --spec-type draft-mtp
-      - --parallel 2
-      - --ctx-size 131072
-      - --jinja
   # Lab-wide embeddings (LiteLLM alias local-embed): the curator's story
   # clustering now, RAG with Qdrant later. Qwen3-Embedding wants last-token
   # pooling. 8192 tokens per input, two inputs at a time.
@@ -107,9 +79,8 @@ llama_swap_models:
       - --ctx-size 16384
       - --ubatch-size 8192
 
-# Flash-Next is the working model until the bake-off picks one (2026-10-25):
-# loaded when llama-swap starts, so the first request does not wait for it.
-# Requests for another model still swap it out.
+# Flash-Next is the chat model: loaded when llama-swap starts, so the first
+# request does not wait for it.
 llama_swap_preload:
   - qwen3.8-flash-next
   - qwen3-embedding-0.6b

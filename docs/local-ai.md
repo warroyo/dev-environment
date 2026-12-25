@@ -9,8 +9,8 @@ ubuntu-home                                              EVO-X2
 ┌─────────────────────────────────────────────┐          ┌────────────────────┐
 │ Claude Code ──herdr──▶ Hermes               │          │ llama-swap :8080   │
 │   lab profile:        commands on the host  │          │  qwen3.8-flash-next│
-│                       (labs, as Claude)     │          │  qwen3.8-27b       │
-│   restricted profile: commands in docker    │          │  qwen3.6-35b-a3b   │
+│                       (labs, as Claude)     │          │  qwen3-embedding   │
+│   restricted profile: commands in docker    │          │                    │
 │                       hermes-sandbox (web)  │ tailnet  │                    │
 │ Hermes / scripts ──▶ LiteLLM 127.0.0.1:4000 ├─────────▶│                    │
 │                       └─ Postgres :5433     │          └────────────────────┘

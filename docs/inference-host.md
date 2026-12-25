@@ -26,20 +26,18 @@ kernel cap decides the split. In 4 KiB pages, 116 GiB is
 
 ## Switching models
 
-Clients name the model in the request (`"model": "qwen3.8-27b"`), and llama-swap
-starts that model's engine: a Gufo container, or `llama-server` for models Gufo
-does not support. Groups decide what is loaded together:
+There is one chat model, `qwen3.8-flash-next` (LiteLLM's `local-qwen`), and one
+embedding model. Clients name the model in the request, and llama-swap starts
+its engine: a Gufo container, or `llama-server` for models Gufo does not
+support. Groups decide what is loaded together:
 
 | Group | Members | Behaviour |
 |---|---|---|
 | `big` | `qwen3.8-flash-next` | Fills the box; loading it unloads everything else |
-| `small` | `qwen3.8-27b`, `qwen3.6-35b-a3b` | Both stay loaded side by side; loading either unloads `big` |
 | `embed` | `qwen3-embedding-0.6b` | Persistent: no other group unloads it, and loading it unloads nothing. Preloaded next to Flash-Next, in the ~13 GiB it leaves free |
 
 Flash-Next also reads images: its `mmproj-BF16.gguf` projector is passed with
-`--mmproj`. Clients send `image_url` parts to `local-qwen`. The other chat models
-are served text-only, so an image request that LiteLLM falls back to the 35B with
-fails there.
+`--mmproj`. Clients send `image_url` parts to `local-qwen`.
 
 ```sh
 curl http://evo-x2:8080/v1/models                     # what is configured
@@ -101,7 +99,7 @@ concurrent requests for others, so every bump is a deliberate edit and a
 ```sh
 ssh evo-x2 'cat /sys/module/ttm/parameters/pages_limit'   # 30408704
 ssh evo-x2 'vulkaninfo --summary | grep deviceName'
-ssh evo-x2 'llama-bench -m /models/qwen3.8-27b/Qwen3.8-27B-UD-Q8_K_XL.gguf -ngl 999'
+ssh evo-x2 'llama-bench -m /models/qwen3-embedding-0.6b/Qwen3-Embedding-0.6B-Q8_0.gguf -ngl 999'
 ssh evo-x2 'journalctl -u llama-swap -n 50'
 curl http://evo-x2:8080/v1/models
 ```
