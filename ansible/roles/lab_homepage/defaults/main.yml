@@ -4,7 +4,7 @@
 # docs/lab-homepage.md.
 lab_homepage_root: /opt/homepage
 lab_homepage_image: ghcr.io/gethomepage/homepage:latest
-lab_homepage_port: 3000
+lab_homepage_port: 80
 
 # Names that stay out of this repo, read on the server when the play runs: the
 # tailnet's MagicDNS suffix, and the Grafana Cloud stack URL.

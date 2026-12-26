@@ -3,7 +3,7 @@
 One page with every app on every lab machine, grouped by machine, and a
 green or red dot for each one the page can check. It is
 [Homepage](https://gethomepage.dev) on the Raspberry Pi (`media-pi`), at
-`http://media-pi:3000`.
+`http://media-pi`.
 
 Applied by [`ansible/music.yml`](../ansible/music.yml) (role `lab_homepage`),
 which runs everything on the Pi:
@@ -20,7 +20,7 @@ ansible/play music
 | Watch · media-home | Plex, Seerr |
 | Manage · media-home | Radarr, Lidarr, Prowlarr, qBittorrent |
 | Music · media-pi | Music Assistant |
-| Agents · ubuntu-home | Second-brain site, Spanish tutor |
+| Agents · ubuntu-home | Second-brain site, Spanish tutor, Outfit picker |
 | Infrastructure | homeNAS (DSM), UniFi, glkvm, Grafana Cloud |
 
 To add an app, add it to `lab_homepage_groups` in

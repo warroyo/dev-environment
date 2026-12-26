@@ -77,4 +77,4 @@
 
 - name: Report
   ansible.builtin.debug:
-    msg: "Links to every app: the lab homepage, http://media-pi:3000"
+    msg: "Links to every app: the lab homepage, http://media-pi"
