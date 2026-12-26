@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The outfit picker (github.com/warroyo/outfit-picker, private): the household
+# The outfit picker (github.com/warroyo/wardrobe, private): the household
 # wardrobe web app and its nightly backups (docs/outfit-picker.md).
 #
 #   install_outfit_picker          clones the private repo at a pinned ref, builds
@@ -62,10 +62,10 @@
 #   r2.env            written by hand: R2_ACCOUNT_ID, R2_BUCKET,
 #                     AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
 
-# Bump to deploy a new build: a commit hash of warroyo/outfit-picker, written out
+# Bump to deploy a new build: a commit hash of warroyo/wardrobe, written out
 # in full. Then re-run provision/outfit-picker-setup.sh.
 OUTFIT_PICKER_REF="${OUTFIT_PICKER_REF:-5d695747b169896be9fc3cc243904cc28dc2a334}"
-OUTFIT_PICKER_REPO="${OUTFIT_PICKER_REPO:-warroyo/outfit-picker}"
+OUTFIT_PICKER_REPO="${OUTFIT_PICKER_REPO:-warroyo/wardrobe}"
 OUTFIT_PICKER_REPO_URL="${OUTFIT_PICKER_REPO_URL:-https://github.com/${OUTFIT_PICKER_REPO}.git}"
 OUTFIT_PICKER_DIR="${OUTFIT_PICKER_DIR:-$HOME/.local/share/outfit-picker}"
 OUTFIT_PICKER_DATA="${OUTFIT_PICKER_DATA:-${OUTFIT_PICKER_DIR}/data}"

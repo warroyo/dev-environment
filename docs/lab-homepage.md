@@ -20,7 +20,7 @@ ansible/play music
 | Watch · media-home | Plex, Seerr |
 | Manage · media-home | Radarr, Lidarr, Prowlarr, qBittorrent |
 | Music · media-pi | Music Assistant |
-| Agents · ubuntu-home | Second-brain site, Spanish tutor, Outfit picker |
+| Agents · ubuntu-home | Second-brain site, Spanish tutor, Wardrobe |
 | Infrastructure | homeNAS (DSM), UniFi, glkvm, Grafana Cloud |
 
 To add an app, add it to `lab_homepage_groups` in

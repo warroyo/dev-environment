@@ -92,7 +92,7 @@ LITELLM_UPSTREAM="${LITELLM_UPSTREAM:-http://evo-x2:8080/v1}"
 # Clients that get a virtual key: Hermes's two profiles, scripts, and the
 # content curator (github.com/warroyo/content-curator), the Spanish tutor
 # (github.com/warroyo/spanish-tutor) and the outfit picker
-# (github.com/warroyo/outfit-picker). Open WebUI joins when it is installed.
+# (github.com/warroyo/wardrobe). Open WebUI joins when it is installed.
 # claude-code is Claude Code on this box, which uses LiteLLM for MCP only;
 # ask-qwen is the one-shot helper Claude pipes big inputs into (docs/local-ai.md).
 LITELLM_CLIENTS="${LITELLM_CLIENTS:-hermes-lab hermes-restricted scripts content-curator claude-code ask-qwen spanish-tutor outfit-picker}"
