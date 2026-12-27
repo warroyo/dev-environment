@@ -18,20 +18,17 @@
   So the line this file draws is "does the file run claude locally?", not
   "does the file have claude in its name":
 
-    claude-attach / claude-env   they run a herdr CLIENT locally (or ssh/mosh
-                                 to one on the server) and `claude` never runs
-                                 here at all — the client only draws terminals
-                                 the SERVER owns. Ship everywhere; this is how
-                                 a restricted client reaches the session.
+    claude-env                   on a client it only runs ssh; the session it
+                                 opens is on the server. Ships everywhere.
     claude-vscode                same idea: runs the local `code` CLI (VS Code
-                                 itself is fine on restricted clients) plus
-                                 claude-attach. Ships everywhere too.
+                                 itself is fine on restricted clients). Ships
+                                 everywhere too.
     70_claude.sh                 the ca/ce/cv aliases for the above. Same.
     claude-session               runs `claude` in the current shell. Server only.
                                  Now reached only through the disabled
                                  claude-tmux.service fallback, which is why it
                                  still ships rather than being retired.
-    claude-open                  starts a herdr workspace running `claude` here.
+    claude-open                  starts a Rex session running `claude` here.
                                  Server only, same rule.
     codex-open                   the same for `codex`, and additionally
                                  attaches it to the app-server daemon, which
@@ -39,8 +36,6 @@
     codex-sessions               lists and deletes saved Codex conversations by
                                  reading ~/.codex and running `codex delete`.
                                  Server only, where those sessions live.
-    herdr-main-workspace         starts `claude` in the claude-main herdr pane,
-                                 over the socket API. Server only, same rule.
 
   Enforcement of the never-install rule lives where an install would actually
   happen: no CLI install step in client-work-bootstrap.sh (which verifies the
@@ -57,7 +52,6 @@
 .local/bin/claude-open
 .local/bin/codex-open
 .local/bin/codex-sessions
-.local/bin/herdr-main-workspace
 {{/*
   cx / cxo run codex in the current shell, so they follow codex-open exactly.
 */}}

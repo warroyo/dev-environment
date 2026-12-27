@@ -122,7 +122,7 @@ box("ubuntu-home status", 3.5, 18.5, 22, 6, "ubuntu-home · agent host", bg=GREY
 # tailscaled bottom row above evo-x2.
 chips = {
     (0, 0): ("agents", "Claude Code · Codex", None),
-    (1, 0): ("herdr", "herdr-server", UH + "herdr-server.service"),
+    (1, 0): ("rex", "Rex sessions", None),
     (3, 0): ("alloy", "Alloy", UH + "alloy.service"),
     (0, 1): ("dnsmasq", "dnsmasq split DNS", UH + "dnsmasq.service"),
     (1, 1): ("docker", "docker", UH + "docker.service"),

@@ -2,12 +2,12 @@
 
 Two-layer setup, one repo:
 
-1. **General terminal/editor defaults** — shell, Ghostty, herdr, tmux, VS
+1. **General terminal/editor defaults** — shell, Ghostty, tmux, VS
    Code, common CLI tools. Applies to every machine, work laptop included.
 2. **Remote Claude Code** — a persistent, always-on Claude Code host on an
    Ubuntu server, reachable from a personal MacBook Air over Tailscale and
    from a work MacBook Pro over OpenVPN. The host half is the server alone;
-   the client half (`claude-attach` and friends, which only SSH) applies
+   the client half (Rex for Mac, `claude-env` and friends, which only SSH) applies
    everywhere. **Claude Code is never installed on the work laptop** — it
    attaches to the session on the server instead. From a phone, Rex for iOS connects
    to the server over Tailscale SSH —
@@ -80,7 +80,7 @@ hostnames or placeholders to edit before running it.
 
 The default is the most restrictive value, so this **fails closed**: a machine
 that never declared a role never receives anything that installs or runs Claude
-Code locally. It still gets `claude-attach`/`claude-env`, which only SSH to the
+Code locally. It still gets `claude-env`/`claude-vscode`, which only SSH to the
 server — see [what "restricted" restricts](docs/ARCHITECTURE.md#roles).
 
 ## What is deliberately not in this repo
@@ -109,18 +109,15 @@ not source paths — verify with `chezmoi ignored`.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — roles, rationale, the hard
   constraints this repo is built around, Definition of Done
 - [`docs/terminal-and-editor-defaults.md`](docs/terminal-and-editor-defaults.md) — the general layer
-- [`docs/herdr-cheatsheet.md`](docs/herdr-cheatsheet.md) — the bindings and
-  commands you actually need for the persistent session (note: detach is
-  `Ctrl-b q`, not `Ctrl-b d`)
-- [`docs/rex-cheatsheet.md`](docs/rex-cheatsheet.md) — Superlogical Rex, on trial
-  beside herdr: where it lives, the commands, restarts
+- [`docs/rex-cheatsheet.md`](docs/rex-cheatsheet.md) — Superlogical Rex, which
+  holds the agent sessions: where it lives, the commands, restarts
 - [`docs/tmux-cheatsheet.md`](docs/tmux-cheatsheet.md) — tmux, still installed
-  for ad-hoc use and as `claude-attach --tmux`
+  for ad-hoc use and as the way in when Rex is broken (`ca`)
 - [`docs/blog-workflow.md`](docs/blog-workflow.md) — dev-log entry to published
   post, and the private/public boundary in the middle of it
 - [`docs/server-setup.md`](docs/server-setup.md)
 - [`docs/local-ai.md`](docs/local-ai.md) — LiteLLM gateway and Hermes Agent
-  on the server, and how Claude delegates to Hermes
+  on the server, and `ask-qwen`
 - [`docs/mcp-gateway.md`](docs/mcp-gateway.md) — LiteLLM as the MCP gateway:
   servers, per-key access, adding one
 - [`docs/content-curator.md`](docs/content-curator.md) — the feed curator on

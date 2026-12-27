@@ -20,7 +20,7 @@ document for that task: lead with what it needs, drop what it does not.
 - Open PRs or issues this session touched (`gh pr view`, `gh issue view`), if
   any.
 - Live state the work depends on that a cold reader cannot see: running
-  background jobs, clusters or contexts in use, port-forwards, tmux or herdr
+  background jobs, clusters or contexts in use, port-forwards, tmux or Rex
   panes. Say how to check each one; do not assume it is still up.
 
 ## Template

@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Start (or re-attach to) a herdr workspace running Codex in a directory under
+# Start (or find) a Rex session running Codex in a directory under
 # ~/workspace, so a phone can drive it from the ChatGPT app.
 #
 #   codex-open my-project          # ~/workspace/my-project, created if missing
 #   codex-open a/b                 # nested paths are fine
 #   codex-open --session-name a/b  # print the session name and do nothing else
-#   codex-open --rex my-project    # the same, as a Rex session instead of herdr
 #
 # This is claude-open's twin, and deliberately so: same path validation, same
-# herdr workspace, same "never restart something already running". Read the
+# kind of Rex session, same "never restart something already running". Read the
 # comments in claude-open for the reasoning behind the parts they share — only
 # the differences are explained here.
 #
@@ -36,38 +35,27 @@
 #    pairing failure. Nothing here can fix that without putting words in the
 #    session, so the reply says it instead.
 #
-# 2. The workspace label is prefixed `codex:`. claude-open uses the bare path,
-#    and a herdr label has to be unique, so without a prefix opening the same
-#    directory for both agents would collide — the second one would report the
-#    first as "already running" and hand back somebody else's session. The `:`
-#    is safe as a separator because the path allow-list below rejects it.
+# 2. The label is `cx-<path>`, for BOTH the session and its agent block.
+#    claude-open uses the bare path, so without the prefix opening the same
+#    directory for both agents would report the first as "already running" and
+#    hand back somebody else's session.
 #
 # 3. Trust is pre-recorded in ~/.codex/config.toml rather than ~/.claude.json,
 #    with the same motivation: started with nobody attached, an interactive
 #    trust prompt has nobody to answer it.
-#
-# --rex: run against the Rex server instead of herdr. A flag, not a second
-# script, for the reason given in claude-open (the shared path validation is
-# the security-relevant part and must not be copied). The Rex block is fenced
-# below. Under Rex the label is `cx-<path>` for BOTH the session and its agent
-# block: the `cx-` prefix plays the role `codex:` plays for herdr, so opening
-# the same directory for Claude and for Codex does not collide on a label.
 set -euo pipefail
 
 WORKSPACE="${CLAUDE_WORKSPACE:-$HOME/workspace}"
-HERDR="${HERDR_BIN:-$HOME/.local/bin/herdr}"
 CODEX="${CODEX_BIN:-$HOME/.local/bin/codex}"
 NAME_ONLY=0
-BACKEND=herdr
 
 usage() {
   cat <<'EOF'
-usage: codex-open [--rex] <dir>
+usage: codex-open <dir>
        codex-open --session-name <dir>
 
   <dir>           path relative to ~/workspace (or an absolute path inside it).
                   Created if it does not exist.
-  --rex           use the Rex server instead of herdr.
   --session-name  print the session name for <dir> and exit, without creating
                   the directory or starting anything.
 EOF
@@ -75,7 +63,7 @@ EOF
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --rex) BACKEND=rex; shift ;;
+    --rex) shift ;;   # the default since herdr went; still accepted
     --session-name) NAME_ONLY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     --) shift; break ;;
@@ -122,11 +110,7 @@ fi
 
 REL="${TARGET#"$WORKSPACE_REAL"/}"
 if [ "$REL" = "$TARGET" ]; then REL="workspace"; fi
-SESSION="codex:${REL}"
-# The Rex label differs from the herdr one: `cx-` prefix, no colon. The
-# --session-name output follows the backend so a caller that asks gets the label
-# that backend will actually use.
-if [ "$BACKEND" = rex ]; then SESSION="cx-${REL}"; fi
+SESSION="cx-${REL}"
 
 if [ "$NAME_ONLY" -eq 1 ]; then
   printf '%s\n' "$SESSION"
@@ -174,110 +158,38 @@ PYEOF
 }
 
 # ---------------------------------------------------------------------------
-# --rex: the herdr path continues below this block, untouched.
-#
 # REX_AUTOSTART=0: a stopped server is an error, not something to start with
 # this process's environment (see claude-open and lib/rex.sh).
-if [ "$BACKEND" = rex ]; then
-  command -v python3 >/dev/null 2>&1 || {
-    printf 'codex-open: python3 is required\n' >&2; exit 1; }
-  [ -x "$CODEX" ] || { printf 'codex-open: %s not found\n' "$CODEX" >&2; exit 1; }
-  REX="${REX_BIN:-rex}"
-  command -v "$REX" >/dev/null 2>&1 || { printf 'codex-open: rex not found\n' >&2; exit 1; }
-  export REX_AUTOSTART=0
-  "$REX" server status >/dev/null 2>&1 || {
-    printf 'codex-open: the Rex server is not running (systemctl --user status rex)\n' >&2
-    exit 1; }
-
-  SID="$("$REX" ls --json 2>/dev/null | python3 -c '
-import json, sys
-try:
-    d = json.load(sys.stdin)
-except ValueError:
-    sys.exit(0)
-for s in d.get("sessions", []):
-    if s.get("label") == sys.argv[1]:
-        print(s["session_id"]); break
-' "$SESSION")"
-
-  # Defined further down for the herdr path; it only needs $CODEX, so it is
-  # redefined here rather than hoisted, to leave the herdr path as it was.
-  warn_if_local_only_rex() {
-    local out
-    out="$("$CODEX" remote-control start --json 2>&1 </dev/null || true)"
-    case "$out" in
-      *'"status":"connected"'*) return 0 ;;
-    esac
-    printf 'note: this machine is not paired with the ChatGPT app — the session is local only.\n' >&2
-    printf '      check with: codex remote-control start   (then: codex remote-control pair)\n' >&2
-  }
-
-  if [ -n "$SID" ]; then
-    printf '%s\n' "$SESSION"
-    printf 'already running (open the session in the Rex app)\n' >&2
-    warn_if_local_only_rex
-    exit 0
-  fi
-
-  record_trust
-  # UNVERIFIED: that `rex new --json` prints the id as .session_id.
-  SID="$("$REX" new "$SESSION" --cwd "$TARGET" --json | python3 -c '
-import json, sys
-print(json.load(sys.stdin)["session_id"])
-')"
-  [ -n "$SID" ] || { printf 'codex-open: could not create a session for %s\n' "$SESSION" >&2; exit 1; }
-
-  # Same flags as the herdr path, for the same reasons (--remote attaches to the
-  # app-server daemon, --cd pins the directory, the -c gives sandboxed commands
-  # network). Unlike herdr there is no startup-readiness wait: `rex run` returns
-  # once the terminal exists, so a codex that fails at startup shows as a closed
-  # block rather than as an error here.
-  "$REX" run -s "$SID" --label "$SESSION" --cwd "$TARGET" --focus=false -- \
-    "$CODEX" --remote unix:// --cd "$TARGET" \
-    -c sandbox_workspace_write.network_access=true >/dev/null
-  printf '%s\n' "$SESSION"
-  warn_if_local_only_rex
-  exit 0
-fi
-
 command -v python3 >/dev/null 2>&1 || {
   printf 'codex-open: python3 is required\n' >&2; exit 1; }
-[ -x "$HERDR" ] || { printf 'codex-open: %s not found\n' "$HERDR" >&2; exit 1; }
 [ -x "$CODEX" ] || { printf 'codex-open: %s not found\n' "$CODEX" >&2; exit 1; }
-"$HERDR" status server >/dev/null 2>&1 || {
-  printf 'codex-open: the herdr server is not running (systemctl status herdr-server)\n' >&2
+REX="${REX_BIN:-rex}"
+command -v "$REX" >/dev/null 2>&1 || { printf 'codex-open: rex not found\n' >&2; exit 1; }
+export REX_AUTOSTART=0
+"$REX" server status >/dev/null 2>&1 || {
+  printf 'codex-open: the Rex server is not running (systemctl --user status rex)\n' >&2
   exit 1; }
 
-AGENT="$(printf '%s' "$REL" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_-' '-' | cut -c1-18)"
-case "$AGENT" in [a-z]*) ;; *) AGENT="a${AGENT}" ;; esac
-# `cx-` in the agent name so a herdr sidebar shows at a glance which agent is
-# in a pane; the workspace label already says it, but agent names are what
-# `herdr agent list` reports.
-AGENT="cx-${AGENT%-}-$(printf '%s' "$REL" | sha256sum | cut -c1-6)"
-
-ws_id() {
-  "$HERDR" workspace list 2>/dev/null | python3 -c '
+SID="$("$REX" ls --json 2>/dev/null | python3 -c '
 import json, sys
 try:
-    d = json.load(sys.stdin)
+  d = json.load(sys.stdin)
 except ValueError:
-    sys.exit(0)
-for w in d.get("result", {}).get("workspaces", []):
-    if w.get("label") == sys.argv[1]:
-        print(w["workspace_id"]); break
-' "$SESSION"
-}
+  sys.exit(0)
+for s in d.get("sessions", []):
+  if s.get("label") == sys.argv[1]:
+      print(s["session_id"]); break
+' "$SESSION")"
 
 # Whether the app can see a session at all is a property of the MACHINE (is the
 # daemon enrolled and paired?), not of the session, so it is worth saying on
-# every path — including "already running", where the answer is just as likely
-# to be what the phone is confused about.
+# every path, "already running" included.
+#
+# Not an exit-status check: `remote-control start` exits 0 whether the
+# connection came up or not. It also prints a human "Error: ..." line with a tty
+# attached and JSON without one, hence </dev/null and reading the status field.
 warn_if_local_only() {
   local out
-  # Not `if "$CODEX" remote-control start >/dev/null`: that command exits 0
-  # whether the connection came up or not, so an exit-status check silently
-  # always passes. It also prints a human "Error: ..." line with a tty attached
-  # and JSON without one — hence </dev/null, and reading the status field.
   out="$("$CODEX" remote-control start --json 2>&1 </dev/null || true)"
   case "$out" in
     *'"status":"connected"'*) return 0 ;;
@@ -286,36 +198,31 @@ warn_if_local_only() {
   printf '      check with: codex remote-control start   (then: codex remote-control pair)\n' >&2
 }
 
-WS="$(ws_id)"
-if [ -n "$WS" ]; then
+if [ -n "$SID" ]; then
   printf '%s\n' "$SESSION"
-  printf 'already running (attach with: claude-attach)\n' >&2
+  printf 'already running (open the session in the Rex app)\n' >&2
   warn_if_local_only
   exit 0
 fi
 
 record_trust
-
-PANE="$("$HERDR" workspace create --cwd "$TARGET" --label "$SESSION" --no-focus 2>/dev/null | python3 -c '
+# UNVERIFIED: that `rex new --json` prints the id as .session_id.
+SID="$("$REX" new "$SESSION" --cwd "$TARGET" --json | python3 -c '
 import json, sys
-d = json.load(sys.stdin)
-if "error" in d:
-    sys.stderr.write("codex-open: %s\n" % d["error"]); sys.exit(1)
-print(d["result"]["root_pane"]["pane_id"])
+print(json.load(sys.stdin)["session_id"])
 ')"
-[ -n "$PANE" ] || { printf 'codex-open: could not create a workspace for %s\n' "$SESSION" >&2; exit 1; }
+[ -n "$SID" ] || { printf 'codex-open: could not create a session for %s\n' "$SESSION" >&2; exit 1; }
 
-# --cd pins the directory the daemon opens new tasks in. The pane's own cwd is
-# already $TARGET, but with --remote the session lives in the daemon's process,
-# not the pane's, so the pane's cwd is not what it would otherwise inherit.
+# --remote attaches to the app-server daemon. --cd pins the directory, because
+# the session lives in the daemon's process and does not inherit the pane's. The
+# -c gives sandboxed commands network, so the session can reach the labs; it is
+# a flag for the reason given at the cx alias in 70_codex.sh.
 #
-# The -c gives sandboxed commands network, so the session can reach the labs.
-# Same flag, and the same reason it is a flag, as the cx alias in 70_codex.sh.
-"$HERDR" agent start "$AGENT" --kind codex --pane "$PANE" --timeout 60000 \
-  -- --remote unix:// --cd "$TARGET" \
-     -c sandbox_workspace_write.network_access=true >/dev/null
-
+# There is no startup-readiness wait: `rex run` returns
+# once the terminal exists, so a codex that fails at startup shows as a closed
+# block rather than as an error here.
+"$REX" run -s "$SID" --label "$SESSION" --cwd "$TARGET" --focus=false -- \
+  "$CODEX" --remote unix:// --cd "$TARGET" \
+  -c sandbox_workspace_write.network_access=true >/dev/null
 printf '%s\n' "$SESSION"
-
-# Not fatal: the session is up and usable locally either way.
 warn_if_local_only

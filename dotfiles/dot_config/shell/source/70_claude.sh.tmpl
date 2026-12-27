@@ -1,7 +1,7 @@
 [[ -o interactive ]] || return
 
-# Shortcuts for reaching the Claude Code session ON THE SERVER. All three
-# targets are SSH clients — they execute nothing claude-related locally — so
+# Shortcuts for reaching Claude Code ON THE SERVER. From a client all three
+# go over SSH — they execute nothing claude-related locally — so
 # they ship on every machine, including the restricted ones that must never
 # have the CLI installed. See the header of .chezmoiignore.tmpl for where
 # that line is drawn. claude-vscode also runs the local `code` CLI, which is
@@ -13,7 +13,11 @@
 # on the work laptop, define it yourself in ~/.ssh/config.local (unmanaged) or
 # set CLAUDE_SERVER_HOST in ~/.zsh.local. See docs/client-work-setup.md.
 
-alias ca='claude-attach'
+# ca is the plain-terminal way in, for when the Rex app is what is broken: a
+# tmux session on the server that depends on no part of Rex. Rex's own sessions
+# are reached from the Rex app only, since it has no terminal client. tput reset
+# clears modes a dropped TUI may have left on.
+alias ca='ssh -t "${CLAUDE_SERVER_HOST:-claude-server}" "tput reset; tmux new-session -A -s claude-escape"'
 alias ce='claude-env'
 alias cv='claude-vscode'
 

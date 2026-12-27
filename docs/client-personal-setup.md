@@ -2,7 +2,7 @@
 
 The full Claude Code client, reached over Tailscale. Gets both layers:
 general terminal/editor defaults, and the Claude-specific
-`claude-attach`/`claude-env` workflow.
+Rex and `claude-env` workflow.
 
 ## 1. Run the bootstrap script
 
@@ -15,13 +15,6 @@ cd ~/dev-environment
 Installs Tailscale, Ghostty, Mosh, chezmoi, gh, Obsidian, and VS Code + the Remote-SSH
 extension via Homebrew, and ends by applying the dotfiles
 (`chezmoi init --apply`).
-
-It also installs `herdr`, the multiplexer holding the persistent session (see
-[server-setup.md](server-setup.md) for the server half). That one comes from a
-pinned, checksum-verified release binary rather than Homebrew — there's no
-official formula, and the pin matters: client and server negotiate a protocol
-version, so both ends have to agree. The version lives in
-`provision/lib/herdr.sh` and nowhere else.
 
 It also writes `/etc/resolver/corp.example` so the lab's internal zone — and only
 that zone — resolves through the server's dnsmasq, pointed at the server's
@@ -150,24 +143,14 @@ read them in Obsidian, link to them, but write your own notes in `topics/`,
 
 ## 4. Try it
 
-```sh
-claude-attach
-```
-
-Runs a herdr client locally and bridges it to the server's session over ssh,
-landing you in the `claude-main` workspace with `claude` already running via
-`herdr-server.service`.
-
-Detach with **`Ctrl-b q`** — the prefix matches tmux, the detach key does not.
-`claude-attach --mosh` runs the client on the server instead (worth it on a
-roaming link, at the cost of clipboard image paste); `claude-attach --tmux` is
-the escape hatch for when the herdr server is what's broken. See
-[herdr-cheatsheet.md](herdr-cheatsheet.md).
+Open a session in Rex, set up below. If Rex is what is broken, `ca` opens a tmux
+session on the server instead; see
+[rex-cheatsheet.md](rex-cheatsheet.md#when-rex-is-what-is-broken).
 
 ## Rex for Mac
 
-Rex runs beside herdr during a trial (see
-[ARCHITECTURE.md](ARCHITECTURE.md#rex-beside-herdr-the-trial)). The bootstrap
+Rex is how you reach the sessions (see
+[ARCHITECTURE.md](ARCHITECTURE.md#why-one-always-on-host)). The bootstrap
 installs the app with the Homebrew cask `rex-app`, which also links the `rex`
 CLI into Homebrew's bin.
 
@@ -184,7 +167,7 @@ the managed config picks it for you:
   the server answers there on port 22: key auth, no Tailscale, no browser check.
 - **Away**, the probe fails (up to a second per connection) and the existing
   `Host claude-server` block applies: the tailnet name and Tailscale SSH, with
-  its 12-hour browser check, the same gate as `claude-attach`.
+  its 12-hour browser check, the same gate as plain ssh.
 
 The login name comes from `~/.ssh/config.local` (section 2b). The LAN address is
 chezmoi data, `serverLanHost` (default in `dotfiles/.chezmoidata.yaml`). If the
@@ -192,8 +175,8 @@ app cannot complete the Tailscale check away from home, try `ssh claude-server`
 in a terminal first to clear it.
 
 The app lists the server's Rex sessions. Pick one or create one per project in
-the app, or on the server run `claude-open --rex <dir>`. Nothing is created for
-you: there is no Rex `claude-main` (that stays on herdr). See
+the app, or on the server run `claude-open <dir>`. Nothing is created for
+you. See
 [rex-cheatsheet.md](rex-cheatsheet.md).
 
 Not yet verified from this repo: that the app honours the `Match exec` probe
@@ -210,24 +193,22 @@ same 12-hour browser check as the Macs.
    in section 2b, and the tailnet name).
 3. Connect. Tailscale shows its browser check in the app. Approve it and the
    connection goes through.
-4. Pick a session or create one. `claude-open --rex <dir>` on the server makes
+4. Pick a session or create one. `claude-open <dir>` on the server makes
    one per project too.
 
 The app also offers a pairing option. It needs Rex's built-in Tailscale
 (`rex server tailscale pair`), which is deliberately off on the server: it
 would skip the 12-hour check this host keeps on purpose. Add the host by hand.
 
-If the app is broken, the fallback is Termius + Mosh into herdr
-([herdr-cheatsheet.md](herdr-cheatsheet.md)).
+If the app is broken, the fallback is Termius + Mosh into tmux
+([rex-cheatsheet.md](rex-cheatsheet.md#when-rex-is-what-is-broken)).
 
 ## Primary surface
 
-Ghostty + herdr (via `claude-attach`) is the primary surface for actually
+Rex for Mac is the primary surface for actually
 working with Claude Code. VS Code Remote-SSH is for diffs and file
 browsing — open it on demand when you want a GUI diff view or to browse the
 tree, not left running as the main interface.
 
-`claude-vscode` (alias `cv`) does both in one command: opens VS Code
-Remote-SSH to the server, then attaches this terminal to the same
-`claude-main` session `claude-attach` would. See
+`claude-vscode` (alias `cv`) opens VS Code Remote-SSH to the server. See
 [`docs/terminal-and-editor-defaults.md`](terminal-and-editor-defaults.md#claude-vscode).

@@ -729,11 +729,11 @@
             },
             {
               "type": "rectangle",
-              "name": "herdr",
+              "name": "rex",
               "config": {
                 "text": {
                   "mode": "fixed",
-                  "fixed": "herdr-server"
+                  "fixed": "Rex sessions"
                 },
                 "color": {
                   "fixed": "#e6e6e6"
@@ -744,8 +744,7 @@
               },
               "background": {
                 "color": {
-                  "fixed": "#5a5f66",
-                  "field": "ubuntu-home herdr-server.service"
+                  "fixed": "#6b4fa0"
                 }
               },
               "border": {

@@ -13,8 +13,8 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/brew.sh
 source "${SCRIPT_DIR}/lib/brew.sh"
-# shellcheck source=lib/herdr.sh
-source "${SCRIPT_DIR}/lib/herdr.sh"
+# shellcheck source=lib/herdr-removal.sh
+source "${SCRIPT_DIR}/lib/herdr-removal.sh"
 # shellcheck source=lib/rex.sh
 source "${SCRIPT_DIR}/lib/rex.sh"
 
@@ -40,22 +40,8 @@ ensure_formula zsh-syntax-highlighting
 # and the pushes the Obsidian Git plugin makes from it afterwards.
 ensure_formula gh                      gh
 
-# herdr: the terminal multiplexer being A/B'd against tmux for the persistent
-# Claude Code session (see install_herdr_service in lib/herdr.sh for the server
-# half). It
-# belongs in the general layer for the same reason mosh does — it is a client
-# that talks to the server and never runs claude locally.
-#
-# Not a brew formula: there is no official one, and going straight to the
-# pinned release binary is what lets lib/herdr.sh verify a checksum and keep
-# this machine on the same protocol version as the server. A client/server
-# version mismatch is the failure that looks like everything else.
-log "Installing herdr"
-ensure_herdr
-
-# Rex for Mac, the native client for the Rex server on the always-on host (it
-# runs beside herdr during the trial). Homebrew has a cask, `rex-app`, so there
-# is no dmg to script: ensure_cask skips an app that is already in /Applications
+# Rex for Mac, the native client for the Rex server on the always-on host.
+# Homebrew has a cask, `rex-app`, so there is no dmg to script: ensure_cask skips an app that is already in /Applications
 # however it got there, and the app updates itself (the cask is auto_updates).
 # The cask also links the `rex` CLI into Homebrew's bin.
 #
@@ -66,6 +52,9 @@ ensure_cask rex-app Rex.app
 # The server as a saved host for the rex CLI (the app still needs Add Remote
 # Host once; see lib/rex.sh). Routed by ~/.ssh/config.
 ensure_rex_host ubuntu-home ssh://claude-server
+
+# Rex replaced herdr on 2026-12-27.
+remove_herdr
 
 # Kubernetes tooling, matching what server-bootstrap.sh installs by hand there
 # (no Homebrew on the server, so those are release tarballs). The `k` alias and

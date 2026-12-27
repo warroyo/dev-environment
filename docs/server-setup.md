@@ -12,11 +12,10 @@ cd ~/dev-environment
 ./provision/server-bootstrap.sh
 ```
 
-Installs zsh (and sets it as your login shell), herdr, tmux + tpm, mosh,
+Installs zsh (and sets it as your login shell), Rex, tmux + tpm, mosh,
 `ripgrep`/`fd`/`bat`/`eza`/`fzf`, Tailscale, Docker, kubectl + krew +
-`kubectx`/`kubens`, Node.js, Terraform, and chezmoi, writes the
-`herdr-server.service` systemd unit that holds the persistent session and the
-OpenVPN client config, and leaves a disabled `claude-tmux.service` on disk as
+`kubectx`/`kubens`, Node.js, Terraform, and chezmoi, sets up
+the Rex user service that holds the sessions, writes the OpenVPN client config, and leaves a disabled `claude-tmux.service` on disk as
 the way back to tmux.
 
 Two warnings are expected on this first run and are not errors:
@@ -32,7 +31,7 @@ that, but your own `docker` commands will need a fresh login.
 The script now also installs the Claude Code CLI and the Codex CLI, installs
 OpenAI's Codex plugin for Claude Code (`codex@openai-codex`, which gives
 `/codex:review`, `/codex:rescue` and friends), applies the dotfiles via chezmoi, installs the tmux plugins, and sets up the
-persistent herdr session — those are no longer separate manual steps.
+Rex server — those are no longer separate manual steps.
 
 ## 2. Authenticate the Claude Code and Codex CLIs
 
@@ -56,7 +55,7 @@ remote control server enrollment failed ... HTTP 403 Forbidden
 ```
 
 Enable 2FA on the ChatGPT account first, then `codex login`. Everything local
-(sessions on the server, `claude-attach`, the CLI itself) works without it —
+(sessions on the server, Rex, the CLI itself) works without it —
 only the phone half is gated. See section 10.
 
 ## 3. `tailscale up`
@@ -124,7 +123,7 @@ flow that a stateful firewall may drop. Check that the UDM SE permits the
 VPN pool to reach whichever VLAN you're targeting, and prefer connecting to
 the address on the same VLAN the OpenVPN pool routes into.
 
-## 5. Dotfiles, herdr and tmux plugins — automated
+## 5. Dotfiles, Rex and tmux plugins — automated
 
 All done by the bootstrap script; nothing to run by hand.
 
@@ -138,103 +137,34 @@ One ordering detail the script handles: if a tmux server was started at boot
 aborts with "Tmux Plugin Manager not configured in tmux.conf". The script runs
 `tmux source-file ~/.tmux.conf` against the live server first.
 
-It then calls `install_herdr_service` from
-[`provision/lib/herdr.sh`](../provision/lib/herdr.sh), which installs the pinned
-herdr binary (checksum-verified against `herdr.dev/latest.json`), writes and
-enables `herdr-server.service`, installs herdr's Claude Code integration,
-disables `claude-tmux.service` if an earlier run had enabled it, and creates the
-`claude-main` workspace with claude running in it.
+It then installs Rex from [`provision/lib/rex.sh`](../provision/lib/rex.sh): the
+pinned apt package, the systemd **user** service with lingering, a boot wake-up,
+and the agent hooks for Claude Code and Codex. Where things live, restarts and
+upgrades are in [`rex-cheatsheet.md`](rex-cheatsheet.md). On a machine that
+still has herdr, it then removes it (`provision/lib/herdr-removal.sh`).
 
-That lives in `lib/` rather than in a script of its own because it is one step
-of provisioning this machine, not a thing you run separately — the same reason
-`lib/chezmoi-apply.sh` and `lib/lab-dns.sh` are there. `ensure_herdr`, in the
-same file, is what the two macOS bootstraps call to install the client.
+### Where a session starts, and the trust prompt
 
-### Upgrading herdr
-
-Change `HERDR_VERSION` in `provision/lib/herdr.sh` and re-run the bootstrap on
-the server first, then on each Mac. Installing the new binary does not change
-the server that is already running, so `install_herdr_service` compares
-`herdr status server` with the binary on disk and restarts
-`herdr-server.service` when they differ.
-
-That restart kills every pane in the session. Run from inside herdr, the script
-skips it and prints the command instead, so run it from a plain SSH shell
-(`ssh claude-server`, not `claude-attach`), or run this once you are detached:
-
-```sh
-sudo systemctl restart herdr-server.service
-```
-
-Claude Code conversations come back through the Claude Code integration.
-Hermes workers do not, so finish delegated jobs first. Afterwards, re-run
-`./provision/local-ai-setup.sh` so `herdr integration install hermes` and the
-`herdr-push-state` plugin are put back for the new version, and check with
-`herdr status server` that the server and client agree.
-
-### Where the session starts, and why it stays alive
-
-`claude-main` starts in `~/workspace`. Override it per-run:
-
-```sh
-CLAUDE_WORKDIR=~/some/project ./provision/server-bootstrap.sh
-```
-
-This has to be set explicitly: systemd defaults `WorkingDirectory` to `/` for
-services, so without it the session — and everything you run in it — starts at
-the filesystem root. `~/workspace` rather than `$HOME` keeps Claude Code's
-read/write scope off your dotfiles, `~/.ssh` and everything else in the home
-directory.
+Sessions are one per project under `~/workspace`, opened from the Rex app or
+with [`claude-open`](#claude-open-and-codex-open). `~/workspace` rather than
+`$HOME` keeps Claude Code's read/write scope off your dotfiles, `~/.ssh` and
+everything else in the home directory.
 
 **The trust prompt matters here.** Claude Code asks "is this a project you
 trust?" the first time it runs in a directory and requires an interactive
-answer. systemd starts the session detached with nobody to answer, so claude
-prints the prompt, gets no input, and exits — leaving an empty session. The
-script pre-records the trust decision for `CLAUDE_WORKDIR` in `~/.claude.json`
-(backing it up first) so this doesn't happen.
+answer. A session started from a phone or a script has nobody at the terminal to
+answer. The bootstrap pre-records the decision for `CLAUDE_WORKDIR` (default
+`~/workspace`) in `~/.claude.json`, backing it up first, and `claude-open` does
+the same for the directory it opens.
 
 That file isn't a documented interface. If its format changes in an update the
-pre-seeding silently stops working and the prompt comes back — the session
-still survives thanks to the shell fallback below, you'd just answer once by
-hand.
+pre-seeding silently stops working and the prompt comes back; you'd answer it
+once by hand.
 
-The unit is only half of it. `herdr-server.service` starts a server that owns
-terminals but creates none; its `ExecStartPost` runs
-[`herdr-main-workspace`](../dotfiles/dot_local/bin/executable_herdr-main-workspace),
-which creates the `claude-main` workspace over herdr's socket API and starts
-claude in it. That split is why the two steps are separate scripts.
-
-There is no session-keeping wrapper on this path. herdr starts claude *into* a
-pane's shell, so quitting or crashing claude drops back to that shell and the
-workspace survives — the problem `claude-session` existed to solve under tmux
-does not arise. (`claude-session` still ships, because the disabled
-`claude-tmux.service` fallback still execs it.)
-
-`agent start` also waits for claude to report itself ready for input, so a
-failed start surfaces as a failed unit rather than as an empty session you
-discover on attach.
-
-### Getting claude back after you've quit it
-
-Once claude exits, that window stays a shell — it does not relaunch by itself.
-That's deliberate: auto-restarting would make a crash-looping claude
-impossible to escape, and would fight you when you quit on purpose.
-
-- **In that window:** run `claude`.
-- **Reset the whole session** (recreates it running claude, discarding any
-  windows and panes you've added):
-
-  ```sh
-  herdr-main-workspace                       # just restart claude in it
-  sudo systemctl restart herdr-server.service # or reset the whole session
-  ```
-
-Unlike the old tmux unit, `systemctl is-active herdr-server` **is** meaningful:
-`Type=exec` means the supervised process is the server itself, not a launcher
-that exits. What it still cannot tell you is whether anything is running inside
-the session — `verify-server.sh` asks herdr directly, and gets the agent's
-lifecycle state (`idle`, `working`, `blocked`, `done`) rather than having to
-walk a pane's process tree.
+Once claude exits it does not relaunch by itself. That's deliberate:
+auto-restarting would make a crash-looping claude impossible to escape, and
+would fight you when you quit on purpose. Run `claude` again in the session's
+shell window, or `claude --resume` for the old conversation.
 
 ### Node.js / npx-based CLIs
 
@@ -242,9 +172,9 @@ The script installs Node.js (via NodeSource's apt repo — a system-wide LTS,
 not nvm, since this is a single always-on box) and points npm's global
 prefix at `~/.npm-global` so `npm install -g` needs no sudo. Both
 `~/.local/bin` and `~/.npm-global/bin` are on `PATH` for every shell,
-scripted or interactive (`dot_zshenv`), and the `herdr-server.service` unit.
-That unit declares its environment explicitly for a second reason too: the
-herdr server hands its own environment to every pane it spawns, so anything
+scripted or interactive (`dot_zshenv`), and the Rex service.
+That service declares its environment explicitly for a second reason too: the
+Rex server hands its own environment to every pane it spawns, so anything
 inherited from whatever launched it ends up inside every agent.
 
 The Codex CLI *used* to be installed this way for the same reason, but no
@@ -254,8 +184,8 @@ means no ChatGPT app. `provision/lib/codex.sh` installs the standalone build
 and removes an npm-managed one if it finds it. Same CLI and same `~/.codex`
 (auth included) either way — only the install mechanism differs.
 
-This is what makes `npx`-based install CLIs usable directly in the
-`claude-main` session, e.g. [`skills`](https://www.npmjs.com/package/skills)
+This is what makes `npx`-based install CLIs usable directly in a
+Claude Code session, e.g. [`skills`](https://www.npmjs.com/package/skills)
 for pulling a Claude Code skill from a GitHub repo:
 
 ```sh
@@ -414,8 +344,8 @@ verify with `sudo ss -tlnp | grep :22` rather than trusting `sshd -T`.
 
 The phone connects to the server directly now: Rex for iOS over Tailscale SSH,
 set up in [`client-personal-setup.md`](client-personal-setup.md#rex-for-ios).
-Termius + Mosh into herdr stays as the fallback
-([`herdr-cheatsheet.md`](herdr-cheatsheet.md)). Nothing on the server is
+Termius + Mosh into tmux stays as the fallback
+([`rex-cheatsheet.md`](rex-cheatsheet.md#when-rex-is-what-is-broken)). Nothing on the server is
 specific to the phone.
 
 The Telegram bot (`claude-telegram-bot`) that used to open Claude Code and
@@ -433,9 +363,9 @@ file by hand. The Hermes bot is a different bot with its own secrets file; see
 
 Both are normal commands, and `ssh claude-server claude-open foo` is how a
 session on a directory gets started from any client.
-[`claude-open`](../dotfiles/dot_local/bin/executable_claude-open) opens a herdr
-workspace running `claude --remote-control` in a directory under
-`~/workspace` (`--rex` does the same in Rex), labelled with the directory's
+[`claude-open`](../dotfiles/dot_local/bin/executable_claude-open) opens a Rex
+session running `claude --remote-control` in a directory under
+`~/workspace`, labelled with the directory's
 path relative to `~/workspace`. The same directory always maps to the same
 label, so opening one that is already running reports it rather than
 restarting it, and a second call can never destroy a live conversation.
@@ -443,16 +373,11 @@ restarting it, and a second call can never destroy a live conversation.
 anything, so nothing else has to reimplement it.
 
 It takes the same trust-prompt precaution as the server bootstrap
-([above](#where-the-session-starts-and-why-it-stays-alive)): a directory
+([above](#where-a-session-starts-and-the-trust-prompt)): a directory
 Claude Code has never seen would otherwise stop on an interactive "do you
 trust this folder?" that nobody is there to answer. It also refuses anything
 outside `~/workspace`, including via symlink, because the argument is treated
 as untrusted.
-
-herdr agent names are constrained to `[a-z][a-z0-9_-]{0,31}`, so `claude-open`
-derives a sanitised name with a digest for the agent itself. Nothing looks a
-session up by agent name (the workspace label and the pane's cwd are what get
-matched), so a collision there would cost nothing but a confusing label.
 
 ## 10. Manual: Codex from the ChatGPT app (pair this machine once)
 
@@ -479,13 +404,13 @@ codex remote-control pair      # prints a short-lived code
 Enter that code in the ChatGPT app. After that, `codex-open <dir>` over SSH, or a plain `codex --remote unix://` in any
 directory — shows up in the app's list.
 
-**From a herdr pane on the server**, two shortcuts (`70_codex.sh`, server-only
+**From a terminal on the server**, two shortcuts (`70_codex.sh`, server-only
 because they run Codex locally):
 
 | Alias | Runs | Gives you |
 |---|---|---|
 | `cx` | `codex --remote unix:// --cd "$PWD"` | Codex in the pane you are standing in |
-| `cxo <dir>` | `codex-open <dir>` | a new herdr workspace with Codex in it |
+| `cxo <dir>` | `codex-open <dir>` | a new Rex session with Codex in it |
 | `cxs [query]` | `codex-sessions` | saved conversations, newest first, with ids |
 | `cxrm [query]` | `codex-sessions --delete` | delete them (fzf picker with no query) |
 
@@ -556,7 +481,7 @@ an idle session, which reads as "the key does not work". Prefer `codex delete`
 over either key: same outcome, no dependence on which binding won.
 
 This is the opposite of Claude Code here, where the session runs in the pane
-and closing the workspace ends it.
+and closing the pane ends it.
 
 ### When the app sees nothing
 
@@ -688,7 +613,7 @@ every session to keep a running sense of what's worth keeping and
 proactively suggest `/log-session` at a natural point — priming, not
 automatic writing. An earlier version tried a `Stop`-hook safety net
 instead, but Claude Code's `Stop` event fires once per *turn*, not once per
-session, which doesn't map cleanly onto `claude-main` being an always-on
+session, which doesn't map cleanly onto an always-on
 session that may never see a true "session end" — it would have fired
 (and had to be debounced) dozens of times a day. `CLAUDE.md` guidance,
 loaded automatically at the start of every session, does the same priming
@@ -832,7 +757,7 @@ Read-only, changes nothing, exits non-zero if anything FAILs. Checks tooling,
 dotfiles (including that chezmoi-managed files haven't drifted, and that
 `~/.ssh/config` is `0600`), tmux plugins, Tailscale, the ssh bindings
 (flagging any wildcard bind or unbound LAN address), and the persistent
-session — including asking herdr for the agent's state, and warning if
+sessions' server — Rex installed, enabled, running and lingering — and warning if
 `claude-tmux.service` has been left enabled alongside it. Run it after a reboot
 or an OS upgrade.
 
@@ -845,31 +770,12 @@ expected if you don't use it.
 sudo reboot
 ```
 
-After the server comes back up:
-
-```sh
-claude-attach
-```
-
-should show `claude` already running in `claude-main`, with no manual steps —
-`herdr-server.service` starts the server on boot and its `ExecStartPost`
-recreates the workspace.
-
-herdr also restores its own layout on start and relaunches agents within a few
-seconds — as the same conversations, not fresh ones, because the bootstrap
-installs herdr's Claude Code integration. That writes
-`~/.claude/hooks/herdr-agent-state.sh` plus a `SessionStart` hook in
-`~/.claude/settings.json`, and it is what `session.resume_agents_on_restore`
-needs to put the conversation itself back rather than just the process. It is
-also what makes agent state (`idle`, `working`, `blocked`, `done`) come from
-Claude Code's own lifecycle rather than from herdr reading the screen.
-
-Worth knowing that this is **global**: every Claude Code session on the box
-reads that settings file, including any started under tmux by hand. herdr owns
-the hook file and overwrites it when the integration updates — custom hooks go
-beside it, never inside it. It replaces what `tmux-continuum` used to do here.
-
-Check it with `herdr integration status`.
+After the server comes back up, open the Rex app. The sessions should be there, with their Claude Code
+conversations resumed and no manual steps: `rex-wake.service` starts Rex at boot,
+Rex restores its sessions, and the resume rule in `~/.config/rex/init.lua` brings
+the Claude Code conversations back. Codex does not resume; reopen it with
+`codex resume`. If something is missing, see
+[the Rex troubleshooting table](rex-cheatsheet.md#troubleshooting).
 
 The second OpenVPN environment is deliberately *not* restored by a reboot —
 it is on-demand only, because its identity is shared with other machines.

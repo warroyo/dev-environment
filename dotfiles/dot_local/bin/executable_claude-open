@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start (or re-attach to) a herdr workspace running Claude Code in a directory
+# Start (or find) a Rex session running Claude Code in a directory
 # under ~/workspace, with Remote Control enabled so a phone can drive it from
 # the Claude app.
 #
@@ -7,10 +7,9 @@
 #   claude-open a/b                 # nested paths are fine
 #   claude-open --local my-project  # skip Remote Control (plain local session)
 #   claude-open --session-name a/b  # print the session name and do nothing else
-#   claude-open --rex my-project    # the same, as a Rex session instead of herdr
 #   claude-open --exec my-project   # run claude here, in this terminal
 #
-# Prints the session name on success. Safe to re-run: an existing workspace for
+# Prints the session name on success. Safe to re-run: an existing session for
 # the same directory is reported, never restarted, so a live conversation is
 # never destroyed by a second "open" for the same directory.
 #
@@ -20,27 +19,12 @@
 # bot flattened `/` but not `.`, so it never found a session for a dotted
 # directory).
 #
-# Everything this starts lands in the SAME herdr server as claude-main, which is
-# the substantive change from the tmux version. Those were sibling detached
-# sessions you could only visit one at a time; these are workspaces in one
-# session, so a `claude-attach` shows every phone-started conversation in the
-# sidebar with its live agent state.
+# It is a normal command: running it by hand over SSH does exactly the same
+# thing. Open whatever it started in the Rex app.
 #
-# It is a normal command — running it by hand over SSH does exactly the same thing, and `claude-attach` joins
-# whatever it started.
-#
-# --rex: the same job against the Rex server (provision/lib/rex.sh) instead of
-# herdr. It is a flag on this script, not a second script, because everything
-# that makes this file worth having is shared and security-relevant (the path
-# allow-list, the symlink check, the label rules, the trust pre-record) and a
-# copy would drift from it; it already has once, see --session-name above. Only
-# the calls that talk to the multiplexer differ, and they are fenced into one
-# `if [ "$BACKEND" = rex ]` block. herdr stays the default: nothing changes for
-# anyone who does not pass --rex.
-#
-# Under Rex the label is the same path relative to ~/workspace, used for BOTH
-# the session and its one agent block, so `rex capture -s <label> -b <label>`
-# addresses it with no lookup. Rex labels are free text like herdr's.
+# The label is the path relative to ~/workspace, used for BOTH the session and
+# its one agent block, so `rex capture -s <label> -b <label>` addresses it with
+# no lookup.
 #
 # --exec: no multiplexer at all. Do the same checks, trust pre-record and
 # Remote Control name, then exec claude in the current terminal. This is what
@@ -49,20 +33,18 @@
 set -euo pipefail
 
 WORKSPACE="${CLAUDE_WORKSPACE:-$HOME/workspace}"
-HERDR="${HERDR_BIN:-$HOME/.local/bin/herdr}"
 REMOTE_CONTROL=1
 NAME_ONLY=0
-BACKEND=herdr
+BACKEND=rex
 
 usage() {
   cat <<'EOF'
-usage: claude-open [--local] [--rex | --exec] <dir>
+usage: claude-open [--local] [--exec] <dir>
        claude-open --session-name <dir>
 
   <dir>           path relative to ~/workspace (or an absolute path inside it).
                   Created if it does not exist.
   --local         start without Remote Control.
-  --rex           use the Rex server instead of herdr.
   --exec          run claude in this terminal instead of opening a session.
   --session-name  print the session name for <dir> and exit, without creating
                   the directory or starting anything.
@@ -72,7 +54,7 @@ EOF
 while [ $# -gt 0 ]; do
   case "$1" in
     --local) REMOTE_CONTROL=0; shift ;;
-    --rex) BACKEND=rex; shift ;;
+    --rex) shift ;;   # the default since herdr went; still accepted
     --exec) BACKEND=exec; shift ;;
     --session-name) NAME_ONLY=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -96,7 +78,7 @@ case "$RAW" in
 esac
 
 # Character allow-list first, so nothing exotic (globs, $(...), newlines) ever
-# reaches mkdir or herdr. `..` is rejected outright rather than resolved,
+# reaches mkdir or rex. `..` is rejected outright rather than resolved,
 # because it is never a legitimate way to name a project.
 case "$RAW" in
   *..*) printf 'claude-open: ".." is not allowed in a directory name\n' >&2; exit 2 ;;
@@ -130,16 +112,9 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# Session name: the path relative to ~/workspace, used verbatim as the herdr
-# workspace LABEL. herdr labels are free text, so `/` and `.` survive intact
-# and the mapping is the identity function.
-#
-# This is what the tmux version could not do. tmux treats `.` and `:` as name
-# separators, so names had to be flattened, and the flattening was lossy in a
-# dangerous rather than cosmetic way: a/b, a.b and a-b all became cc-a-b, so
-# opening one would report another as "already running" and hand the phone a
-# session in the wrong directory — and /cc_kill <dir> would then end the wrong
-# conversation. The digest that used to defend against that is gone with it.
+# Session name: the path relative to ~/workspace, used verbatim as the Rex
+# session LABEL. Labels are free text, so `/` and `.` survive intact and the
+# mapping is the identity function: two directories can never share a session.
 REL="${TARGET#"$WORKSPACE_REAL"/}"
 # Plain `if` rather than `[ ... ] && REL=...`: under `set -e` a false test makes
 # the whole AND-list the failing final command, which would exit the script.
@@ -159,8 +134,8 @@ fi
 # the same problem, and the same fix, as in provision/server-bootstrap.sh; see
 # the long comment there. It edits Claude Code's own config file, which is not a
 # documented interface, so if the format changes this quietly stops working and
-# the prompt comes back (the pane survives either way — herdr starts claude in a
-# shell, so a claude that exits leaves the shell behind).
+# the prompt comes back (the session survives either way: `rex new` leaves a
+# plain shell in its first window).
 record_trust() {
   local CLAUDE_CFG="$HOME/.claude.json"
   if [ -f "$CLAUDE_CFG" ] && command -v python3 >/dev/null 2>&1; then
@@ -190,11 +165,9 @@ PYEOF
   fi
 }
 
-# Agent names are NOT free text — herdr requires [a-z][a-z0-9_-]{0,31} and
-# uniqueness among live agents. So the flattening the workspace label escaped
-# comes back here, and the digest with it. It is harmless this time: nothing
-# ever looks a session up by agent name, so a collision would only be a confusing
-# label, and the digest removes even that.
+# The Remote Control name, which is what the Claude app lists. Kept to lower case
+# letters, digits, `_` and `-`, with a digest so two directories that flatten to
+# the same text still differ. Nothing looks a session up by it.
 AGENT="$(printf '%s' "$REL" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_-' '-' | cut -c1-24)"
 case "$AGENT" in [a-z]*) ;; *) AGENT="a${AGENT}" ;; esac
 AGENT="${AGENT%-}-$(printf '%s' "$REL" | sha256sum | cut -c1-6)"
@@ -209,193 +182,79 @@ if [ "$BACKEND" = exec ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# --rex: everything below this block is the herdr path, untouched. This block
-# does the same four things (find, trust, create, start) against Rex and exits.
-#
 # REX_AUTOSTART=0 so that a stopped server is an error here, not a surprise:
 # a `rex` command would otherwise start a personal server with THIS process's
 # environment, leaking whatever launched us into every pane (the CLAUDE_CODE_*
-# problem lib/herdr.sh and lib/rex.sh both describe), outside systemd.
-if [ "$BACKEND" = rex ]; then
-  command -v python3 >/dev/null 2>&1 || {
-    printf 'claude-open: python3 is required\n' >&2; exit 1; }
-  REX="${REX_BIN:-rex}"
-  command -v "$REX" >/dev/null 2>&1 || { printf 'claude-open: rex not found\n' >&2; exit 1; }
-  export REX_AUTOSTART=0
-  "$REX" server status >/dev/null 2>&1 || {
-    printf 'claude-open: the Rex server is not running (systemctl --user status rex)\n' >&2
-    exit 1; }
-
-  rex_session_id() {
-    "$REX" ls --json 2>/dev/null | python3 -c '
-import json, sys
-try:
-    d = json.load(sys.stdin)
-except ValueError:
-    sys.exit(0)
-for s in d.get("sessions", []):
-    if s.get("label") == sys.argv[1]:
-        print(s["session_id"]); break
-' "$SESSION"
-  }
-
-  # `rex capture --unwrap` joins the lines the terminal wrapped, which is what
-  # the sed/tr pipeline in session_url() does for herdr; keep that too, it is
-  # harmless on already-joined text and the banner is hard-wrapped by claude.
-  rex_session_url() {                     # rex_session_url <session_id>
-    "$REX" capture -s "$1" -b "$SESSION" --trim --unwrap 2>/dev/null \
-      | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' \
-      | tr -d '\n' \
-      | grep -oE 'https://claude\.ai/code/session_[A-Za-z0-9_-]+' | tail -n1 || true
-  }
-
-  SID="$(rex_session_id)"
-  if [ -n "$SID" ]; then
-    printf '%s\n' "$SESSION"
-    URL="$(rex_session_url "$SID")"
-    if [ -n "$URL" ]; then printf '%s\n' "$URL"; fi
-    printf 'already running (open the session in the Rex app)\n' >&2
-    exit 0
-  fi
-
-  command -v claude >/dev/null 2>&1 || {
-    printf 'claude-open: the claude CLI is not on PATH\n' >&2; exit 1; }
-  record_trust
-
-  # UNVERIFIED: that `rex new --json` prints the id as .session_id (the
-  # shell-scripting doc says it does).
-  SID="$("$REX" new "$SESSION" --cwd "$TARGET" --json | python3 -c '
-import json, sys
-print(json.load(sys.stdin)["session_id"])
-')"
-  [ -n "$SID" ] || { printf 'claude-open: could not create a session for %s\n' "$SESSION" >&2; exit 1; }
-
-  # `rex new` leaves a plain shell in the first window; the agent is a second
-  # window labelled like the session. --focus=false for the same reason as the
-  # herdr path's --no-focus: this usually runs from the phone while someone may
-  # be attached elsewhere. `rex run -- COMMAND` runs claude through the login
-  # shell's environment and closes the block when claude exits.
-  RUN_ARGS=(-s "$SID" --label "$SESSION" --cwd "$TARGET" --focus=false -- claude)
-  if [ "$REMOTE_CONTROL" -eq 1 ]; then RUN_ARGS+=(--remote-control "$AGENT"); fi
-  "$REX" run "${RUN_ARGS[@]}" >/dev/null
-  printf '%s\n' "$SESSION"
-
-  if [ "$REMOTE_CONTROL" -eq 1 ]; then
-    for _ in $(seq 1 "${CLAUDE_OPEN_URL_TIMEOUT:-30}"); do
-      URL="$(rex_session_url "$SID")"
-      if [ -n "$URL" ]; then printf '%s\n' "$URL"; break; fi
-      sleep 1
-    done
-  fi
-  exit 0
-fi
-
+# problem lib/rex.sh describes), outside systemd.
 command -v python3 >/dev/null 2>&1 || {
   printf 'claude-open: python3 is required\n' >&2; exit 1; }
-[ -x "$HERDR" ] || { printf 'claude-open: %s not found\n' "$HERDR" >&2; exit 1; }
-"$HERDR" status server >/dev/null 2>&1 || {
-  printf 'claude-open: the herdr server is not running (systemctl status herdr-server)\n' >&2
+REX="${REX_BIN:-rex}"
+command -v "$REX" >/dev/null 2>&1 || { printf 'claude-open: rex not found\n' >&2; exit 1; }
+export REX_AUTOSTART=0
+"$REX" server status >/dev/null 2>&1 || {
+  printf 'claude-open: the Rex server is not running (systemctl --user status rex)\n' >&2
   exit 1; }
 
-# The workspace id for a label, empty if there is none. Labels are unique here
-# because they are paths, so the first match is the only match.
-ws_id() {
-  "$HERDR" workspace list 2>/dev/null | python3 -c '
+rex_session_id() {
+  "$REX" ls --json 2>/dev/null | python3 -c '
 import json, sys
 try:
-    d = json.load(sys.stdin)
+  d = json.load(sys.stdin)
 except ValueError:
-    sys.exit(0)
-for w in d.get("result", {}).get("workspaces", []):
-    if w.get("label") == sys.argv[1]:
-        print(w["workspace_id"]); break
+  sys.exit(0)
+for s in d.get("sessions", []):
+  if s.get("label") == sys.argv[1]:
+      print(s["session_id"]); break
 ' "$SESSION"
 }
 
-root_pane() {                             # root_pane <workspace_id>
-  "$HERDR" pane list 2>/dev/null | python3 -c '
-import json, sys
-d = json.load(sys.stdin)
-for p in d.get("result", {}).get("panes", []):
-    if p.get("workspace_id") == sys.argv[1]:
-        print(p["pane_id"]); break
-' "$1"
-}
-
-# The claude.ai session URL that `--remote-control` prints in its banner. Worth
-# scraping: it is a direct link into the session, which on a phone is one tap
-# versus finding it in a list. The pane's contents are the only place it appears
-# — there is no file or flag that reports it.
+# The claude.ai session URL that `--remote-control` prints in its banner: a
+# direct link into the session, and the banner is the only place it appears.
 #
-# The sed/tr pipeline is load-bearing, not tidying. Claude Code hard-wraps that
-# banner at the pane's width, so the URL arrives split across two lines and a
-# plain grep silently returns a TRUNCATED url that looks perfectly valid. The
-# tmux version got away with a bare grep only because a detached tmux session
-# defaults to 80 columns and the URL happened to fit; herdr's panes are
-# narrower. Stripping the indentation and joining the lines puts it back
-# together.
-#
-# The trailing `|| true` is load-bearing under `set -e`: an assignment takes
-# the exit status of its command substitution, so "no URL yet" (grep exiting 1)
-# would otherwise kill the script mid-start.
-session_url() {                           # session_url <pane_id>
-  "$HERDR" pane read "$1" --lines 500 2>/dev/null \
+# The sed/tr pipeline is load-bearing. `--unwrap` joins the lines the terminal
+# wrapped, but claude hard-wraps the banner itself, and a plain grep would then
+# return a TRUNCATED url that looks valid. The `|| true` matters under `set -e`:
+# "no URL yet" would otherwise end the script mid-start.
+rex_session_url() {                     # rex_session_url <session_id>
+  "$REX" capture -s "$1" -b "$SESSION" --trim --unwrap 2>/dev/null \
     | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' \
     | tr -d '\n' \
     | grep -oE 'https://claude\.ai/code/session_[A-Za-z0-9_-]+' | tail -n1 || true
 }
 
-WS="$(ws_id)"
-if [ -n "$WS" ]; then
+SID="$(rex_session_id)"
+if [ -n "$SID" ]; then
   printf '%s\n' "$SESSION"
-  PANE="$(root_pane "$WS")"
-  # Plain `if`, not `[ -n "$URL" ] && printf`: under `set -e` a failing &&-list
-  # is a fatal error, so the no-URL case would exit 1 with the message below
-  # never printed.
-  if [ -n "$PANE" ]; then
-    URL="$(session_url "$PANE")"
-    if [ -n "$URL" ]; then printf '%s\n' "$URL"; fi
-  fi
-  printf 'already running (attach with: claude-attach)\n' >&2
+  URL="$(rex_session_url "$SID")"
+  if [ -n "$URL" ]; then printf '%s\n' "$URL"; fi
+  printf 'already running (open the session in the Rex app)\n' >&2
   exit 0
 fi
 
 command -v claude >/dev/null 2>&1 || {
   printf 'claude-open: the claude CLI is not on PATH\n' >&2; exit 1; }
-
 record_trust
 
-# --no-focus: this usually runs from the phone, with someone possibly attached
-# on a laptop. Creating a workspace should not yank their view somewhere they
-# did not ask to go.
-PANE="$("$HERDR" workspace create --cwd "$TARGET" --label "$SESSION" --no-focus 2>/dev/null | python3 -c '
+# UNVERIFIED: that `rex new --json` prints the id as .session_id (the
+# shell-scripting doc says it does).
+SID="$("$REX" new "$SESSION" --cwd "$TARGET" --json | python3 -c '
 import json, sys
-d = json.load(sys.stdin)
-if "error" in d:
-    sys.stderr.write("claude-open: %s\n" % d["error"]); sys.exit(1)
-print(d["result"]["root_pane"]["pane_id"])
+print(json.load(sys.stdin)["session_id"])
 ')"
-[ -n "$PANE" ] || { printf 'claude-open: could not create a workspace for %s\n' "$SESSION" >&2; exit 1; }
+[ -n "$SID" ] || { printf 'claude-open: could not create a session for %s\n' "$SESSION" >&2; exit 1; }
 
-# agent start launches claude into the pane's shell and does not return until
-# claude reports itself ready for input, so a non-zero exit here is a real
-# failure rather than an empty session discovered later. The tmux version had
-# no equivalent signal — it fired and hoped.
-if [ "$REMOTE_CONTROL" -eq 1 ]; then
-  "$HERDR" agent start "$AGENT" --kind claude --pane "$PANE" --timeout 60000 \
-    -- --remote-control "$AGENT" >/dev/null
-else
-  "$HERDR" agent start "$AGENT" --kind claude --pane "$PANE" --timeout 60000 >/dev/null
-fi
-
+# `rex new` leaves a plain shell in the first window; the agent is a second
+# window labelled like the session. --focus=false because this usually runs from
+# the phone while someone may be attached elsewhere. `rex run -- COMMAND` runs claude through the login
+# shell's environment and closes the block when claude exits.
+RUN_ARGS=(-s "$SID" --label "$SESSION" --cwd "$TARGET" --focus=false -- claude)
+if [ "$REMOTE_CONTROL" -eq 1 ]; then RUN_ARGS+=(--remote-control "$AGENT"); fi
+"$REX" run "${RUN_ARGS[@]}" >/dev/null
 printf '%s\n' "$SESSION"
 
-# Wait for the banner, but never fail on it: the session is already up and
-# usable from the app's session list, so a missed URL is cosmetic. Remote
-# Control registers a few seconds after claude itself is ready.
 if [ "$REMOTE_CONTROL" -eq 1 ]; then
   for _ in $(seq 1 "${CLAUDE_OPEN_URL_TIMEOUT:-30}"); do
-    URL="$(session_url "$PANE")"
+    URL="$(rex_session_url "$SID")"
     if [ -n "$URL" ]; then printf '%s\n' "$URL"; break; fi
     sleep 1
   done

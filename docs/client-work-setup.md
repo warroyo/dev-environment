@@ -3,27 +3,21 @@
 **The Claude Code CLI and IDE extension are never installed on this machine,
 and it never joins the tailnet.** It's a pure view/edit/SSH client — Ghostty,
 Mosh, VS Code Remote-SSH. Everything else in the general layer (shell
-config, tmux, herdr, VS Code defaults, common CLI tools) applies here exactly
+config, tmux, VS Code defaults, common CLI tools) applies here exactly
 as it does on the server and the personal Air; this machine is a normal
 chezmoi target, not a special case for that layer.
-
-`herdr` is in that general layer for the same reason `tmux` and `mosh` are: it
-is a multiplexer client that draws terminals owned by the server, and it
-neither bundles nor executes Claude Code. The bootstrap's verification step at
-the end checks the constraint itself — that no `claude` is installed — rather
-than filtering on tool names.
 
 ## 0. What "no Claude Code here" does and doesn't mean
 
 The rule is about **installation and local execution**, not about access.
 Nothing on this machine may install or run `claude`. Attaching over SSH to the
 session running on the server is fine — it's what this laptop is for — so
-`claude-attach` and `claude-env` are installed here like everywhere else. They
+`claude-env` and `claude-vscode` are installed here like everywhere else. They
 run `ssh` locally and `claude` on the server.
 
 | Ships here | Doesn't |
 |---|---|
-| `claude-attach`, `claude-env`, `claude-vscode`, the `ca`/`ce`/`cv` aliases — SSH clients (`claude-vscode` also runs the local `code` CLI, which is fine here) | `claude-session` — the wrapper that execs `claude` in the current shell (server only) |
+| `claude-env`, `claude-vscode`, the `ca`/`ce`/`cv` aliases — SSH clients (`claude-vscode` also runs the local `code` CLI, which is fine here) | `claude-session` — the wrapper that execs `claude` in the current shell (server only) |
 | `70_work_guard.sh` — exports `CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL=1` | the CLI itself, by any install path |
 | | the Claude Code VS Code extension |
 
@@ -97,9 +91,9 @@ UDM SE. The managed `~/.ssh/config` also has no `Host claude-server` block
 here: that block's `HostName` is the tailnet name, so it's skipped for this
 role by `private_dot_ssh/private_config.tmpl`.
 
-## 5. Point `claude-attach` at the server
+## 5. Point `claude-server` at the server
 
-`claude-attach` and `claude-env` are installed here, and both SSH to
+The Rex app, `claude-env` and the `ca` alias all SSH to
 `$CLAUDE_SERVER_HOST` (default `claude-server`) — a name that resolves to
 nothing on this machine until you define it. Add the entry to
 `~/.ssh/config.local`, which chezmoi doesn't manage and the managed config
@@ -114,15 +108,12 @@ Host claude-server
 Then, with the VPN up:
 
 ```sh
-claude-attach     # or the alias: ca
+ssh claude-server true && echo ok
 ```
 
-You get the `claude-main` herdr workspace with `claude` already running **on
-the server**. The herdr client runs here, but it only draws terminals the
-server owns — nothing Claude-related executes locally. Detach with `Ctrl-b q`.
-This is exactly the intended way to use
-Claude Code from this laptop, and it's why the CLI never needs to be installed
-here.
+Everything Claude-related runs **on the server**; this laptop only draws the
+terminals. That is why the CLI never needs to be installed here. Open the
+sessions with [Rex for Mac](#rex-for-mac).
 
 Alternatively, set `export CLAUDE_SERVER_HOST=192.168.1.50` in `~/.zsh.local`
 and skip the SSH entry, or add a local DNS record on the UDM SE so
@@ -130,9 +121,9 @@ and skip the SSH entry, or add a local DNS record on the UDM SE so
 
 ## Rex for Mac
 
-Rex is on trial beside herdr (see
-[ARCHITECTURE.md](ARCHITECTURE.md#rex-beside-herdr-the-trial)). The bootstrap
-installs the app with the Homebrew cask `rex-app`. Like herdr, it only draws
+Rex is how you reach the sessions (see
+[ARCHITECTURE.md](ARCHITECTURE.md#why-one-always-on-host)). The bootstrap
+installs the app with the Homebrew cask `rex-app`. It only draws
 terminals the server owns: nothing Claude-related runs here, and it does not
 need Tailscale.
 
@@ -147,7 +138,7 @@ never changes and needs no probe. In the app:
 
 With the VPN up (away from home) the app lists the server's Rex sessions: pick
 one, or create one per project in the app (or on the server with
-`claude-open --rex <dir>`). The managed
+`claude-open <dir>`). The managed
 `~/.ssh/config` deliberately has no LAN-first `Match` block on this laptop; the
 one in `config.local` is the whole mechanism. See
 [rex-cheatsheet.md](rex-cheatsheet.md).
@@ -175,7 +166,7 @@ laptop's routing table.
 
 ### Prerequisites
 
-1. On the server: `client-vpn up` (e.g. over `ca`/`claude-attach`), and
+1. On the server: `client-vpn up` (e.g. over `ca`), and
    `lab-routing.service` running — `./provision/verify-server.sh` reports the
    "Lab subnet routing" section clean. Run `server-bootstrap.sh` if it doesn't.
 2. On the UDM SE (Settings → Routing → **Static Routes**), one route with the

@@ -6,7 +6,7 @@
 #   install_codex_daemon_service starts the app-server daemon at boot, with
 #                                remote control on for the ChatGPT app
 #
-# Expects the caller to have defined `log` and `$SUDO`, same as lib/herdr.sh.
+# Expects the caller to have defined `log` and `$SUDO`.
 #
 # WHY STANDALONE AND NOT npm
 #
@@ -222,7 +222,6 @@ RemainAfterExit=yes
 User=${USER}
 WorkingDirectory=${HOME}
 Environment=HOME=${HOME}
-# Same PATH reasoning as herdr-server.service:
 # systemd's default omits ~/.local/bin, where the codex shim lives.
 Environment=PATH=${HOME}/.local/bin:${HOME}/.krew/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Wait for the boot-time clock step to happen BEFORE the daemon records its

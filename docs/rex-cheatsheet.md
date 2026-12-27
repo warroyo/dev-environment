@@ -1,11 +1,10 @@
 # Rex cheatsheet
 
-[Superlogical Rex](https://www.superlogical.com/rex/docs) is on trial **beside**
-herdr, not instead of it. herdr still owns the persistent session, the iPhone
-path, the EliteBook and Hermes; see [`herdr-cheatsheet.md`](herdr-cheatsheet.md)
-and [`ARCHITECTURE.md`](ARCHITECTURE.md#rex-beside-herdr-the-trial). Rex is
-closed source and the Linux server is a young release, so everything here is
-what the docs say plus what this repo sets up, nothing more.
+[Superlogical Rex](https://www.superlogical.com/rex/docs) holds every agent
+session on the server. It replaced herdr on 2026-12-27; see
+[`ARCHITECTURE.md`](ARCHITECTURE.md#why-one-always-on-host). Rex is closed
+source and the Linux server is a young release, so everything here is what the
+docs say plus what this repo sets up, nothing more.
 
 ## Where things are
 
@@ -19,7 +18,7 @@ what the docs say plus what this repo sets up, nothing more.
 | State and snapshots | `~/.local/state/rex` (saved command lines are plain text: nothing secret on an agent's command line) |
 | Socket | `$XDG_RUNTIME_DIR/rex` |
 | Logs | `journalctl --user -u rex` |
-| Sessions | one per project, picked or created in the Rex app or with `claude-open --rex <dir>`; there is no Rex `claude-main` (that stays on herdr) |
+| Sessions | one per project, picked or created in the Rex app or with `claude-open <dir>`; nothing is created for you |
 
 ## Getting in
 
@@ -28,22 +27,34 @@ what the docs say plus what this repo sets up, nothing more.
 | Mac (personal or work) | Rex for Mac, **Add Remote Host**, `ssh://claude-server`. See [personal](client-personal-setup.md#rex-for-mac) and [work](client-work-setup.md#rex-for-mac) setup. |
 | The server, in a shell | `rex ls`, `rex capture`, ... (no Rex terminal client exists on Linux) |
 | iPhone | Rex for iOS, host `ssh://<user>@ubuntu-home`, Tailscale app on. See [personal setup](client-personal-setup.md#rex-for-ios). |
-| EliteBook | not yet: it stays on herdr |
+| Anything else (EliteBook, a borrowed terminal) | No Rex client. Use ssh and tmux, below. |
 
-There is no Linux or terminal client. If the Mac app is broken, the way into a
-session is herdr or tmux, which is why both stay installed.
+### When Rex is what is broken
+
+There is no Linux or terminal client, so a running Rex session cannot be
+attached from a plain terminal. ssh and tmux do not depend on Rex:
+
+```sh
+ca    # ssh to the server, into a tmux session called claude-escape
+```
+
+From a phone or a machine without the alias, ssh in and run
+`tmux new-session -A -s claude-escape`. There, `claude --resume` in the
+project's directory picks up a conversation. Close the Rex copy first if it is
+still running, so that two processes do not write to one conversation.
 
 ## Opening agents
 
 | Command | What it does |
 |---|---|
-| `claude-open --rex <dir>` | A Rex session labelled `<dir>` (path relative to `~/workspace`) running `claude` with Remote Control. |
-| `codex-open --rex <dir>` | A Rex session labelled `cx-<dir>` running `codex` attached to the app-server daemon. |
+| `claude-open <dir>` | A Rex session labelled `<dir>` (path relative to `~/workspace`) running `claude` with Remote Control. |
+| `codex-open <dir>` | A Rex session labelled `cx-<dir>` running `codex` attached to the app-server daemon. |
 | **Open Claude Project** (`cmd+shift+o`, or the command palette) | Pick a directory in the server's `~/workspace` and switch to its Rex session, creating it with Claude Code running if it does not exist. Defined in `~/.config/rex/init.lua` on every machine: the Mac app runs actions from its own copy, the iOS app from the server's. From a shell: `rex do claude_project dir=<dir>`. |
+| `claude-env` (alias `ce`) | The `claude-env` session for the second VPN environment, without Remote Control. Works from a client too. |
 | `claude-open --exec <dir>` | Run Claude in the current terminal with `claude-open`'s checks, trust pre-record and Remote Control name. What the action runs inside a new session. |
 
-Without `--rex` both scripts use herdr, as before. Opening the same directory
-twice reports the existing session instead of starting a second agent.
+Opening the same directory twice reports the existing session instead of
+starting a second agent. `--rex` is still accepted and changes nothing.
 
 ## The commands you actually use
 
@@ -72,8 +83,7 @@ Exit codes: 0 ok, 1 failed, 2 bad command line, 3 target not found or
 ambiguous, 4 server unreachable, 130 interrupted.
 
 Agent-to-agent waiting and prompting (one agent waiting on another's status,
-typing into another agent's pane) is deliberately not built yet. It comes when
-Hermes moves to Rex; until then Hermes delegation stays on herdr.
+typing into another agent's pane) is deliberately not built.
 
 ## Agent states
 
@@ -115,4 +125,4 @@ after a server restart yet.
 | Sessions vanish at logout | `loginctl show-user $USER -p Linger`; must be `yes`. |
 | Sessions missing after a reboot | `systemctl --user is-enabled rex-wake.service`; then `rex server logs` / `journalctl --user -u rex`. |
 | Claude did not resume | `rex block call -b main program_resume_records`; the server log says why (`not_trusted`, `dir_gone`, ...). |
-| Health at a glance | `provision/verify-server.sh`, the Rex section (warns, never fails). |
+| Health at a glance | `provision/verify-server.sh`, the Rex section. |

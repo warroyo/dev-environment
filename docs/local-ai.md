@@ -7,12 +7,12 @@ them lives here.
 ```
 ubuntu-home                                              EVO-X2
 ┌─────────────────────────────────────────────┐          ┌────────────────────┐
-│ Claude Code ──herdr──▶ Hermes               │          │ llama-swap :8080   │
+│ Telegram / terminal ──▶ Hermes              │          │ llama-swap :8080   │
 │   lab profile:        commands on the host  │          │  qwen3.8-flash-next│
 │                       (labs, as Claude)     │          │  qwen3-embedding   │
 │   restricted profile: commands in docker    │          │                    │
 │                       hermes-sandbox (web)  │ tailnet  │                    │
-│ Hermes / scripts ──▶ LiteLLM 127.0.0.1:4000 ├─────────▶│                    │
+│ Hermes / ask-qwen ─▶ LiteLLM 127.0.0.1:4000 ├─────────▶│                    │
 │                       └─ Postgres :5433     │          └────────────────────┘
 └─────────────────────────────────────────────┘
 ```
@@ -156,7 +156,7 @@ What a Telegram session can do, and what stops a stranger:
   still there.
 
 The service is also the profile's shared gateway, so `lab` sessions started
-in herdr panes run their turns in it too, rather than in one the CLI starts
+in a terminal run their turns in it too, rather than in one the CLI starts
 and stops on its own.
 
 Off again: delete `~/.secrets/hermes-telegram`, run
@@ -176,8 +176,8 @@ FRASES NUEVAS. Hermes does not get this skill.
 
 ### Skills and standing rules
 
-A session nobody briefed (Telegram, a pane started by hand) needs to know the
-lab without Claude handing it context, so the `lab` profile gets two things:
+A session (Telegram, or one started in a terminal) starts knowing nothing about
+the lab, so the `lab` profile gets two things:
 
 - **Skills**: `homelab`, `second-brain`, `lab-creds` and `backlog`, linked
   from `~/.claude/skills` into `~/.local/share/hermes-skills`, which is set as
@@ -229,47 +229,22 @@ docker run --rm --network hermes-sandbox curlimages/curl -s -m 5 -o /dev/null -w
 docker run --rm --network hermes-sandbox curlimages/curl -s -m 5 http://evo-x2:8080/v1/models || echo blocked
 ```
 
-## Delegating to Hermes
+## Using Hermes
 
-Will runs Hermes by hand in a herdr pane, from the laptop (`herdr --remote`)
-or the phone. Claude also delegates to it to save tokens, using the `hermes`
-skill (`dotfiles/dot_claude/skills/hermes`):
+Will talks to Hermes himself: on [Telegram](#on-telegram), or with `hermes`
+(`lab`) and `hermes -p restricted` in a terminal on the server. It also runs the
+content curator's two weekly jobs ([content-curator.md](content-curator.md)).
+The home lab and the client lab are not sensitive, so the `lab` profile may work
+on anything Claude may. The work laptop is outside this setup.
 
-- high-input, low-output jobs: triaging logs and cluster state, summarizing
-  many documents, reading a docs site for one answer
-- `lab` for anything touching the labs (Hermes gathers the data itself),
-  `restricted` for internet-only research
-- Hermes writes a full result and a summary of at most 15 lines, and Claude
-  reads the summary rather than the pane, which is where the saving comes from
+Claude does not hand jobs to Hermes. It used to, through panes in herdr, and
+that went with herdr on 2026-12-27: it was hardly used, and `ask-qwen` covers
+the cases where the input is already known.
 
-Hermes never drives Claude. The home lab and the client lab are not
-sensitive, so anything Claude may work on may be delegated. The work laptop
-is outside this setup.
-
-herdr reads most agents' state off the screen, but its Hermes rules no longer
-match the Hermes TUI (herdrdev/herdr#5336), so on its own herdr shows a
-Hermes pane as `idle` forever. The setup installs a small Hermes plugin,
-`herdr-push-state`, that pushes the state from Hermes' own hooks instead:
-`working` when a turn starts, `blocked` on an approval or question, `idle`
-(shown as `done` if nobody is looking) when the turn ends. That is what
-makes `herdr agent wait` usable.
-
-Hermes runs every turn in one shared gateway process per profile, not in
-the pane, so the plugin cannot use its own environment to find the pane.
-`terminal.client_env_passthrough` makes each session carry `HERDR_ENV`,
-`HERDR_PANE_ID` and `HERDR_SOCKET_PATH` from the pane that opened it
-(herdrdev/herdr#5373 describes the same problem for herdr's own plugin).
-
-Claude may start, prompt, wait on and read workers without asking. `herdr agent send-keys`, which answers
-Hermes' approval prompts, always asks Will.
-
-Each `lab` job lives in `~/hermes-work/<topic>/`: the brief, the result, the
-summary and any scripts Hermes writes. Hermes runs Python from files there
-rather than with `python3 -c` or a heredoc, because its approval check stops
-on inline code but not on a script file. Claude closes the worker's pane once
-it has read the summary. `hermes-work-prune.timer` deletes a job folder once
-nothing in it has changed for 14 days (`HERMES_WORK_RETENTION_DAYS`), and
-prunes Hermes' own `~/.hermes/cache/scratch` the same way. Preview with
+`~/hermes-work/<topic>/` is where Hermes keeps a job's scripts and results.
+`hermes-work-prune.timer` deletes a job folder once nothing in it has changed
+for 14 days (`HERMES_WORK_RETENTION_DAYS`), and prunes Hermes' own
+`~/.hermes/cache/scratch` the same way. Preview with
 `hermes-work-prune --dry-run`.
 
 ## Asking the model directly: ask-qwen
@@ -287,8 +262,9 @@ ask-qwen -q -f a.md -f b.md "Pull every version number into a table"
 
 It is the choice when the input is already known (a log, a directory, a
 command's output). When the model has to decide what to read next (SSH to
-hosts, follow leads, browse a docs site), that is an agent loop and Hermes'
-job. The `hermes` skill routes between the two.
+hosts, follow leads, browse a docs site), that is an agent loop: ask
+Hermes, or have Claude do it. The `hermes` skill tells Claude when to use
+`ask-qwen`.
 
 - `-s` takes a JSON schema and makes the answer match it (Gufo honours
   `response_format: json_schema`), so Claude can check results with `jq`.

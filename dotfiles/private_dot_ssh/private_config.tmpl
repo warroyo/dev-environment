@@ -29,7 +29,7 @@ Host *
 # ----------------------------------------------------------------------------
 # claude-server over the LAN when the server answers there, tailnet otherwise.
 # Rex for Mac runs the system ssh against `ssh://claude-server`, so this one
-# block decides the path for it and for claude-attach alike.
+# block decides the path for it and for the Rex app alike.
 #
 # At home the probe succeeds and ssh uses the LAN address with a key: no
 # Tailscale, no browser check. Away it fails and the Host block below applies,
@@ -61,7 +61,7 @@ Match originalhost claude-server exec "nc -z -G 1 {{ .serverLanHost }} 22 >/dev/
 # machine reaches the server over the split-tunnel OpenVPN-to-LAN connection
 # instead and never joins the tailnet, so this HostName would not resolve there.
 #
-# claude-attach/claude-env DO ship on those machines — they are SSH clients, and
+# claude-env/claude-vscode DO ship on those machines — they are SSH clients, and
 # reaching the server is what that laptop is for. To use them there, give the
 # name a value ssh can resolve by adding your own `Host claude-server` (pointing
 # at the server's LAN IP) to ~/.ssh/config.local, which is included first and

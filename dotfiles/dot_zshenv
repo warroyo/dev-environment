@@ -29,7 +29,7 @@ export VISUAL="$EDITOR"
 
 # Blog writing flow: where /post-brief stages an approved, public-safe brief.
 #
-# Tier 1 for the same reason PATH is. `claude` is started by herdr under
+# Tier 1 for the same reason PATH is. `claude` is started by Rex under
 # systemd (claude-open, and every session it opens), so it never
 # reads .zshrc — a fragment in ~/.config/shell/source/ would be set in a
 # terminal and unset in exactly the phone-driven sessions this flow is for.

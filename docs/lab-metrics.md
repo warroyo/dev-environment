@@ -215,6 +215,6 @@ node_systemd_unit_state{instance="ubuntu-home", name="openvpn-client@client-env.
 
 ## Not yet
 
-homeNAS over SNMP, tailnet peer status, herdr agent states, and the alert
+homeNAS over SNMP, tailnet peer status, and the alert
 rules themselves (set in the Grafana Cloud UI
 for now). Tracked on the backlog under the Grafana dashboard item.

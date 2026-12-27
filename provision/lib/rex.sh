@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Superlogical Rex helpers for the server bootstrap. Rex runs BESIDE herdr during
-# the trial (docs/ARCHITECTURE.md); nothing here touches herdr.
+# Superlogical Rex helpers. Rex holds every agent session on the server
+# (docs/ARCHITECTURE.md).
 #
 #   ensure_rex_server    the pinned apt package, from Superlogical's own repo.
 #   install_rex_service  the personal server as a systemd USER service, linger,
@@ -16,7 +16,7 @@
 # does, and to have run the chezmoi apply first, so ~/.config/rex/init.lua (the
 # resume rule) is in place when the server starts and reads it.
 
-# The version lives HERE and nowhere else, for the same reason as HERDR_VERSION:
+# The version lives HERE and nowhere else:
 # one constant, one place to bump it.
 #
 # 1.0.1 is the newest build on the `stable` channel (Rex Server 1.0.1, released
@@ -88,7 +88,7 @@ ensure_rex_server() {
   command -v gpg >/dev/null 2>&1 || $SUDO apt-get install -y gnupg
   tmp="$(mktemp)"
   # No trap: this is sourced into scripts that set their own, and a helper's
-  # EXIT trap would silently replace the caller's (same rule as lib/herdr.sh).
+  # EXIT trap would silently replace the caller's.
   if ! curl -fsSL -o "$tmp" "$REX_APT_KEY_URL"; then
     rm -f "$tmp"
     echo "  ERROR: rex: could not download $REX_APT_KEY_URL" >&2
@@ -234,7 +234,7 @@ install_rex_service() {
   # Every rex command in this function must be unable to START a server. A bare
   # `rex ls` auto-starts a personal server when none is running, and one started
   # from here would inherit THIS shell's environment, which is exactly the
-  # CLAUDE_CODE_* leak the drop-in exists to prevent (see lib/herdr.sh), and
+  # CLAUDE_CODE_* leak the drop-in below exists to prevent, and
   # would then hold the socket systemd needs. `local -x` scopes it to this
   # function and the processes it starts.
   local -x REX_AUTOSTART=0
@@ -279,12 +279,11 @@ install_rex_service() {
 
   # --- environment drop-in ---------------------------------------------------
   # A server hands its environment to every pane. A user manager's environment is
-  # not the system manager's clean slate, so be explicit, exactly as
-  # herdr-server.service is:
+  # not the system manager's clean slate, so be explicit:
   #   * PATH: the default excludes ~/.local/bin and the npm global bin dir, so
   #     panes could not find claude. (Rex also puts its own bin dir first.)
-  #   * UnsetEnvironment: the two CLAUDE_CODE_* markers the herdr comment names
-  #     as the damaging ones, in case something ran `systemctl --user
+  #   * UnsetEnvironment: the two CLAUDE_CODE_* markers that do damage (a
+  #     claude that inherits them acts as a child of another session), in case something ran `systemctl --user
   #     import-environment` from inside a Claude Code session. systemd cannot
   #     unset by glob, so this is the known pair, not a general guarantee.
   tmp="$(mktemp)"
@@ -305,8 +304,7 @@ EOF
   # `rex server install` enables rex.socket ONLY. After a reboot the socket
   # listens but rex.service does not run until some client connects, so the
   # saved sessions are not restored and Claude Code conversations (Remote
-  # Control ones included) do not resume until a Mac attaches. herdr-server.service
-  # starts at boot unconditionally, so without this Rex would not match it. We
+  # Control ones included) do not resume until a Mac attaches. We
   # cannot enable rex.service ourselves without editing Superlogical's units, so
   # this small one-shot of OUR own connects to the socket at boot: socket
   # activation starts rex.service, which restores the sessions and resumes what
