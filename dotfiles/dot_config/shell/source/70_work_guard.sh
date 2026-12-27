@@ -1,6 +1,6 @@
 # Deployed only on machines where Claude Code must never be INSTALLED — the
 # work laptop, and any machine with an unrecognised role (see
-# .chezmoiignore.tmpl). Those machines still get claude-attach/claude-env,
+# .chezmoiignore.tmpl). Those machines still get claude-env/claude-vscode,
 # which only SSH to the server; this guards the one path that would put Claude
 # Code on the local disk without anyone choosing to.
 #

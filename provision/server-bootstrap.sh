@@ -302,12 +302,12 @@ fi
 # Ubuntu's `golang-go` trails upstream by a long way, and Go's own release
 # tarball is the way every Go install doc assumes. Unlike Node and Terraform
 # there is no upstream apt repo to track, so this pins a version and verifies
-# it, the same shape as lib/herdr.sh: ask the vendor's manifest for the sha256
+# it, so ask the vendor's manifest for the sha256
 # rather than hard-coding one that goes stale at the next bump.
 #
 # Symlinked into /usr/local/bin rather than adding /usr/local/go/bin to PATH:
 # that directory is already on PATH for interactive shells AND for the systemd
-# units (herdr-server, codex-app-server), which each spell their PATH out
+# units (rex, codex-app-server), which each spell their PATH out
 # explicitly. A new PATH entry would have to be added in each of them and
 # would be missing from any that got forgotten.
 #
@@ -1021,8 +1021,8 @@ fi  # CLIENT_LAB: split DNS
 # Apply dotfiles, same as the two client bootstrap scripts do. This must come
 # before the tpm plugin install below, since tpm reads the plugin list out of
 # the ~/.tmux.conf that chezmoi writes here.
-# shellcheck source=lib/herdr.sh
-source "${SCRIPT_DIR}/lib/herdr.sh"
+# shellcheck source=lib/herdr-removal.sh
+source "${SCRIPT_DIR}/lib/herdr-removal.sh"
 # shellcheck source=lib/rex.sh
 source "${SCRIPT_DIR}/lib/rex.sh"
 # shellcheck source=lib/chezmoi-apply.sh
@@ -1065,13 +1065,11 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# Written, but deliberately NOT enabled. herdr owns the persistent session
-# (install_herdr_service, below); this unit stays on disk so the way back to
-# tmux is two systemctl commands rather than a re-provision:
-#   sudo systemctl disable --now herdr-server.service
-#   sudo systemctl enable  --now claude-tmux.service
-# tmux itself stays installed for ad-hoc use, which is also what
-# `claude-attach --tmux` reaches.
+# Written, but deliberately NOT enabled. Rex holds the sessions
+# (install_rex_service, below); this unit stays on disk as a way back to tmux:
+#   sudo systemctl enable --now claude-tmux.service
+# tmux itself stays installed for ad-hoc use and as the way in when Rex is what
+# is broken (the `ca` alias).
 log "Writing claude-tmux systemd service (disabled fallback)"
 UNIT_PATH="/etc/systemd/system/claude-tmux.service"
 CLAUDE_BIN="$(command -v claude || true)"
@@ -1165,31 +1163,23 @@ WantedBy=multi-user.target
 EOF
 
 $SUDO systemctl daemon-reload
-# Left disabled on purpose — see the note above. install_herdr_service disables
-# it too if an older provision run had enabled it, so this is belt and braces
-# for a fresh machine that has never had the tmux unit running.
+# Left disabled on purpose — see the note above. This also covers a machine
+# where an older provision run had enabled it.
 $SUDO systemctl disable claude-tmux.service >/dev/null 2>&1 || true
 
 # ---------------------------------------------------------------------------
-# The persistent session itself: the herdr binary, the systemd unit that owns
-# claude-main, the Claude Code integration, and the handover from tmux.
+# Superlogical Rex, which holds every agent session: a systemd USER service, so
+# it needs lingering. After the chezmoi apply, because the server reads
+# ~/.config/rex/init.lua when it starts. A failure here warns instead of ending
+# the run, so the rest of the bootstrap still happens; ssh and tmux keep working.
 #
-# It runs after the chezmoi apply above on purpose — it needs
-# ~/.local/bin/herdr-main-workspace, which is what creates the claude-main
-# workspace and starts claude in it.
-log "Installing herdr and the persistent session"
-install_herdr_service
-
-# ---------------------------------------------------------------------------
-# Superlogical Rex, beside herdr for the trial. Entirely separate from the
-# herdr unit above (a systemd USER service, its own socket and state), so
-# neither can affect the other. After the chezmoi apply, because the server
-# reads ~/.config/rex/init.lua when it starts. Not fatal: Rex is on trial and the
-# machine works without it, so a failure here warns and the rest of the
-# bootstrap carries on.
-log "Installing Rex (trial, beside herdr)"
-if ! { ensure_rex_server && install_rex_service; }; then
-  log "WARNING: Rex was not fully set up — herdr and everything else are unaffected."
+# herdr goes only once Rex is in place, so a failed run never leaves the machine
+# with neither.
+log "Installing Rex"
+if ensure_rex_server && install_rex_service; then
+  remove_herdr
+else
+  log "WARNING: Rex was not fully set up — fix the error above and re-run. Until then use ssh and tmux."
 fi
 
 # ---------------------------------------------------------------------------
@@ -1199,8 +1189,8 @@ fi
 # once per machine rather than per session.
 #
 # After the chezmoi apply, because codex-open is
-# a dotfile, and after install_herdr_service, because the sessions it starts
-# are herdr workspaces in the same server as claude-main.
+# a dotfile, and after install_rex_service, because the sessions it starts
+# are Rex sessions.
 log "Starting the Codex app-server daemon"
 install_codex_daemon_service
 
@@ -1208,9 +1198,6 @@ install_codex_daemon_service
 # The local-model side of the agent stack (docs/local-ai.md): LiteLLM as the
 # one endpoint for the EVO-X2's models, then Hermes on top of it. Neither is
 # fatal — Claude Code and Codex do not depend on them.
-#
-# After install_herdr_service, because configure_hermes installs herdr's
-# Hermes integration.
 # shellcheck source=lib/litellm.sh
 source "${SCRIPT_DIR}/lib/litellm.sh"
 # shellcheck source=lib/hermes.sh

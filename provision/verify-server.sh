@@ -29,7 +29,7 @@ fi
 
 # ---------------------------------------------------------------------------
 section "Tooling"
-for c in zsh tmux herdr git docker kubectl terraform go chezmoi tailscale mosh-server rg fzf eza kubectx kubens; do
+for c in zsh tmux git docker kubectl terraform go chezmoi tailscale mosh-server rg fzf eza kubectx kubens; do
   if command -v "$c" >/dev/null 2>&1; then ok "$c present"; else bad "$c MISSING"; fi
 done
 # krew is not a command of its own — it is a kubectl plugin, so "installed" and
@@ -54,7 +54,7 @@ check_renamed bat batcat
 if command -v claude >/dev/null 2>&1; then
   ok "claude present ($(claude --version 2>/dev/null || echo '?'))"
 else
-  bad "claude MISSING — herdr-server.service has nothing to start"
+  bad "claude MISSING — no session can start"
 fi
 if command -v codex >/dev/null 2>&1; then
   ok "codex present ($(codex --version 2>/dev/null || echo '?'))"
@@ -154,7 +154,7 @@ if [ -f "$HOME/.ssh/config" ]; then
   [ "$perms" = "600" ] && ok ".ssh/config is 0600" \
     || bad ".ssh/config is 0$perms — OpenSSH rejects group/world-writable configs"
 fi
-for s in claude-attach claude-env claude-vscode; do
+for s in claude-env claude-vscode; do
   [ -x "$HOME/.local/bin/$s" ] && ok "$s installed and executable" || bad "$s missing from ~/.local/bin"
 done
 
@@ -247,17 +247,11 @@ fi
 
 # ---------------------------------------------------------------------------
 section "Persistent Claude session"
-systemctl is-enabled --quiet herdr-server.service 2>/dev/null \
-  && ok "herdr-server.service enabled (starts on boot)" \
-  || bad "herdr-server.service NOT enabled — it will not come back after a reboot"
-systemctl is-active --quiet herdr-server.service 2>/dev/null \
-  && ok "herdr-server.service active" || bad "herdr-server.service not active"
-
 # claude-tmux.service is left on disk but disabled — it is the way back to tmux,
-# re-enabled by hand. Enabled here means both stacks would fight for the session
-# on the next boot.
+# re-enabled by hand. Enabled here means a second claude nobody asked for on
+# every boot.
 if systemctl is-enabled --quiet claude-tmux.service 2>/dev/null; then
-  warn "claude-tmux.service is still enabled — herdr owns the session now"
+  warn "claude-tmux.service is still enabled — Rex holds the sessions now"
   printf '        fix: sudo systemctl disable --now claude-tmux.service\n'
 fi
 
@@ -270,92 +264,28 @@ if command -v tmux >/dev/null 2>&1; then
   STALE="$(tmux list-sessions -F '#{session_name}' 2>/dev/null \
     | grep -E '^(claude-main|claude-env|cc-)' || true)"
   if [ -n "$STALE" ]; then
-    warn "tmux sessions left over from before herdr took over:"
+    warn "tmux sessions left over from before tmux was retired:"
     printf '        %s\n' $STALE
     printf '        check one with: tmux capture-pane -p -t <name>\n'
     printf '        remove one with: tmux kill-session -t <name>\n'
   fi
 fi
 
-# Unlike the tmux unit, `systemctl is-active` here IS meaningful: Type=exec
-# means the supervised process is the server itself. What it still cannot tell
-# you is whether the session inside has anything in it, which is what follows.
-if ! command -v herdr >/dev/null 2>&1; then
-  bad "herdr not on PATH — the session cannot be inspected"
-elif ! herdr status server >/dev/null 2>&1; then
-  bad "the herdr server is not answering on its socket"
-else
-  ok "herdr server responding ($(herdr --version 2>/dev/null))"
-
-  # Ask herdr directly rather than inspecting processes. The tmux version had
-  # to walk the pane's process tree, because the unit ran `claude; exec $SHELL`
-  # and tmux only reports the pane's own process — so claude, being a child,
-  # looked absent. herdr tracks the agent itself and reports its lifecycle
-  # state, so there is nothing to infer.
-  WS_JSON="$(herdr workspace list 2>/dev/null || echo '{}')"
-  if printf '%s' "$WS_JSON" | python3 -c '
-import json, sys
-d = json.load(sys.stdin)
-ws = d.get("result", {}).get("workspaces", [])
-sys.exit(0 if any(w.get("label") == "claude-main" for w in ws) else 1)
-' 2>/dev/null; then
-    ok "workspace 'claude-main' exists"
-
-    AGENT_STATE="$(herdr agent list 2>/dev/null | python3 -c '
-import json, sys
-try:
-    d = json.load(sys.stdin)
-except ValueError:
-    sys.exit(0)
-for a in d.get("result", {}).get("agents", []):
-    if a.get("agent") == "claude" and a.get("cwd", "").endswith("/workspace"):
-        print(a.get("agent_status", "unknown")); break
-' 2>/dev/null)"
-
-    if [ -n "${AGENT_STATE:-}" ]; then
-      ok "claude is running in claude-main (state: ${AGENT_STATE})"
-    else
-      warn "claude-main exists but no claude agent is running in it"
-      # Most common cause is unchanged from the tmux era: claude hit the
-      # interactive trust prompt for its working directory, got no answer and
-      # exited. herdr leaves the pane's shell behind, so the workspace survives
-      # and only the agent is missing — which is exactly this branch.
-      PANE_DIR="$HOME/workspace"
-      printf '        expected cwd: %s\n' "$PANE_DIR"
-      if [ -f "$HOME/.claude.json" ] && command -v python3 >/dev/null 2>&1; then
-        python3 - "$HOME/.claude.json" "$PANE_DIR" <<'PYEOF' 2>/dev/null
-import json, sys
-cfg, d = sys.argv[1], sys.argv[2]
-p = json.load(open(cfg)).get("projects", {}).get(d, {})
-if p.get("hasTrustDialogAccepted") is True:
-    print("        that directory IS trusted — check the pane for the real error:")
-    print("        herdr pane list, then: herdr pane read <pane-id>")
-else:
-    print("        that directory is NOT trusted by Claude Code, which is very likely why it exited.")
-    print("        fix: re-run server-bootstrap.sh, or run 'claude' there once and accept the prompt")
-PYEOF
-      fi
-      printf '        restart it with: herdr-main-workspace\n'
-    fi
-  else
-    bad "workspace 'claude-main' does not exist — run herdr-main-workspace"
-  fi
+# herdr went on 2026-12-27 (lib/herdr-removal.sh).
+if [ -e /etc/systemd/system/herdr-server.service ] || [ -e "$HOME/.local/bin/herdr" ]; then
+  bad "herdr is still installed — re-run server-bootstrap.sh"
 fi
 
-# ---------------------------------------------------------------------------
-# Rex runs beside herdr as a trial (docs/rex-cheatsheet.md), so everything here
-# WARNs instead of FAILing: a broken trial must not turn the health check red
-# for a machine whose real session server, herdr, is fine.
-section "Rex (trial, beside herdr)"
+# Rex holds every agent session (docs/rex-cheatsheet.md), so a broken Rex FAILs.
 if ! command -v rex >/dev/null 2>&1; then
-  warn "rex not installed — run server-bootstrap.sh"
+  bad "rex not installed — run server-bootstrap.sh"
 else
   # REX_AUTOSTART=0 on every call: this script is read-only, and a bare rex
   # command would otherwise START a personal server (with this shell's
   # environment, outside systemd) just to answer the question.
   export REX_AUTOSTART=0
   if [ "$(rex -v 2>/dev/null | grep -cF '(R)?ex')" -gt 0 ]; then
-    warn "'rex' is Ubuntu's unrelated Perl package, not Superlogical Rex — see 'apt-cache policy rex'"
+    bad "'rex' is Ubuntu's unrelated Perl package, not Superlogical Rex — see 'apt-cache policy rex'"
   else
     ok "rex installed ($(rex version 2>/dev/null | head -n1))"
   fi
@@ -363,7 +293,7 @@ else
   # with linger it is there, and without it the answer would be misleading.
   export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
   if ! systemctl --user show-environment >/dev/null 2>&1; then
-    warn "no systemd user manager reachable — cannot check the Rex user service"
+    bad "no systemd user manager reachable — cannot check the Rex user service"
   else
     # rex.socket is what `rex server install` enables, and on its own it only
     # listens: rex.service starts on the first client connection, NOT at boot.
@@ -371,19 +301,19 @@ else
     # are restored and Claude conversations resume without waiting for a Mac.
     systemctl --user is-enabled --quiet rex.socket 2>/dev/null \
       && ok "rex.socket enabled (user unit, starts on boot)" \
-      || warn "rex.socket NOT enabled — run server-bootstrap.sh (or: rex server install)"
+      || bad "rex.socket NOT enabled — run server-bootstrap.sh (or: rex server install)"
     systemctl --user is-active --quiet rex.service 2>/dev/null \
-      && ok "rex.service active" || warn "rex.service not active"
+      && ok "rex.service active" || bad "rex.service not active"
     systemctl --user is-enabled --quiet rex-wake.service 2>/dev/null \
       && ok "rex-wake.service enabled (Rex starts at boot)" \
-      || warn "rex-wake.service NOT enabled — after a reboot Rex stays down (no restore, no Claude resume) until a client connects; run server-bootstrap.sh"
+      || bad "rex-wake.service NOT enabled — after a reboot Rex stays down (no restore, no Claude resume) until a client connects; run server-bootstrap.sh"
   fi
   [ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null)" = "yes" ] \
     && ok "linger enabled (Rex sessions survive logout)" \
-    || warn "linger is off — Rex sessions will end when the last login does: loginctl enable-linger $USER"
+    || bad "linger is off — Rex sessions will end when the last login does: loginctl enable-linger $USER"
 
   if ! rex server status >/dev/null 2>&1; then
-    warn "the Rex server is not answering — systemctl --user start rex.service"
+    bad "the Rex server is not answering — systemctl --user start rex.service"
   else
     ok "Rex server responding"
   fi
@@ -766,7 +696,7 @@ else
 fi
 
 # Checked NON-interactively on purpose, and this is the whole point of the
-# check: it lives in .zshenv rather than a .zshrc fragment because herdr starts
+# check: it lives in .zshenv rather than a .zshrc fragment because Rex starts
 # `claude` under systemd, which never reads .zshrc. If this only passed under
 # `zsh -i`, the phone-driven sessions would be exactly the ones without it.
 BLOG_ENV="$(zsh -c 'printf %s "${DEV_LOG_PITCHES:-}"' 2>/dev/null)"

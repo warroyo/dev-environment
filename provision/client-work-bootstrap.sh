@@ -8,7 +8,7 @@
 # step to this script.
 #
 # Reaching the session running on the server is not a violation of that and is
-# the reason this machine exists: claude-attach/claude-env ship here, they just
+# the reason this machine exists: claude-env and the ca alias ship here, they just
 # SSH. The check at the bottom of this script verifies the constraint the way
 # it is actually stated — nothing installed — rather than by the absence of
 # files named claude-*.
@@ -32,8 +32,8 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/brew.sh
 source "${SCRIPT_DIR}/lib/brew.sh"
-# shellcheck source=lib/herdr.sh
-source "${SCRIPT_DIR}/lib/herdr.sh"
+# shellcheck source=lib/herdr-removal.sh
+source "${SCRIPT_DIR}/lib/herdr-removal.sh"
 # shellcheck source=lib/rex.sh
 source "${SCRIPT_DIR}/lib/rex.sh"
 
@@ -60,27 +60,14 @@ ensure_formula zsh-syntax-highlighting
 # docs/client-work-setup.md §7 for adding the personal one alongside it.
 ensure_formula gh                      gh
 
-# herdr, for the same reason mosh is here and by the same rule as
-# claude-attach: it is a multiplexer client that draws terminals owned by the
-# SERVER. It does not install, bundle or execute Claude Code, so it does not
-# touch constraint #1 — the check at the bottom of this script is what enforces
-# that, and it enforces it by looking for claude itself, not for tool names.
-#
-# Pinned and checksum-verified from the release binary rather than brewed;
-# see provision/lib/herdr.sh for why the version lives in one shared place.
-log "Installing herdr"
-ensure_herdr
-
-# Rex for Mac, the native client for the Rex server on the always-on host (it
-# runs beside herdr during the trial). Homebrew has a cask, `rex-app`, so there
-# is no dmg to script: ensure_cask skips an app that is already in /Applications
+# Rex for Mac, the native client for the Rex server on the always-on host.
+# Homebrew has a cask, `rex-app`, so there is no dmg to script: ensure_cask skips an app that is already in /Applications
 # however it got there, and the app updates itself (the cask is auto_updates).
 # The cask also links the `rex` CLI into Homebrew's bin.
 #
 # It is a client of the SERVER's sessions and runs no agent locally, so it does
 # not touch the rule below.
-# Constraint #1 below (no Claude Code here) is unaffected for the same reason
-# herdr is not: Rex for Mac only draws terminals the server owns. Constraint #2
+# Constraint #1 below (no Claude Code here) is unaffected: Rex for Mac only draws terminals the server owns. Constraint #2
 # (no Tailscale) holds too: this machine reaches the server over the LAN or
 # OpenVPN, and `Host claude-server` in ~/.ssh/config.local says which address.
 log "Installing Rex for Mac"
@@ -88,6 +75,9 @@ ensure_cask rex-app Rex.app
 # The server as a saved host for the rex CLI (the app still needs Add Remote
 # Host once; see lib/rex.sh). Routed by ~/.ssh/config.
 ensure_rex_host ubuntu-home ssh://claude-server
+
+# Rex replaced herdr on 2026-12-27.
+remove_herdr
 
 # Kubernetes tooling — general layer, nothing Claude-related, so it applies here
 # exactly as on the other two machines. The probe argument matters more on this
@@ -154,7 +144,7 @@ install_lab_resolver
 
 # What gets verified here is constraint #1 itself — that no Claude Code CLI or
 # IDE extension is INSTALLED — not the absence of files with "claude" in the
-# name. claude-attach and claude-env do ship here: they are SSH clients that
+# name. claude-env and claude-vscode do ship here: they are SSH clients that
 # run claude on the server, which is the whole point of this machine. The file
 # that would run it locally (claude-session) is server-only.
 log "Verifying Claude Code is not installed on this machine"
@@ -188,10 +178,7 @@ fi
 
 # The local files that would execute claude. Their presence means the role in
 # ~/.config/chezmoi/chezmoi.toml is wrong, not that anything is installed yet.
-# herdr-main-workspace is the herdr path's equivalent of claude-session — it
-# starts claude in a local herdr pane — so it is server-only for exactly the
-# same reason and is checked here for exactly the same reason.
-for f in "$HOME/.local/bin/claude-session" "$HOME/.local/bin/herdr-main-workspace"; do
+for f in "$HOME/.local/bin/claude-session" "$HOME/.local/bin/claude-open"; do
   if [ -e "$f" ]; then
     log "ERROR: ${f} exists — check [data] role in ~/.config/chezmoi/chezmoi.toml"
     LEAKED=1

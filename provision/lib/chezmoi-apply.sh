@@ -82,7 +82,7 @@ seed_ssh_config_local() {
 #
 # On the work laptop the managed config has no `Host claude-server` block at
 # all (that one points at the tailnet name, which does not resolve there), so
-# add the whole entry here for claude-attach/claude-env to work:
+# add the whole entry here for the Rex app and claude-env to work:
 #   Host claude-server
 #     HostName 192.0.2.10        # the server's LAN IP, over the OpenVPN path
 #     User your-login-name

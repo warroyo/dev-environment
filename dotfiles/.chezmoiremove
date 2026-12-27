@@ -14,10 +14,8 @@
 # Removed 2026-08-17. See docs/client-work-setup.md.
 .local/bin/browser-vpn
 
-# claude-attach-herdr: existed only for the herdr-vs-tmux comparison. herdr won
-# and claude-attach itself is now the herdr client, with --tmux as the escape
-# hatch, so this one is a second name for the same thing.
-# Removed 2026-08-19. See docs/server-setup.md.
+# claude-attach-herdr: existed only for the herdr-vs-tmux comparison.
+# Removed 2026-08-19.
 .local/bin/claude-attach-herdr
 
 # /log-session as a chezmoi-managed COMMAND. It moved into the second-brain
@@ -37,3 +35,10 @@
 # The systemd unit is removed by server-bootstrap.sh, not here.
 # Removed 2026-12-05. See docs/client-personal-setup.md.
 .local/bin/claude-telegram-bot
+
+# claude-attach and herdr-main-workspace: the herdr client and the script that
+# filled its claude-main workspace. Rex replaced herdr; the `ca` alias is the
+# plain-terminal way in. herdr itself is removed by provision/lib/herdr-removal.sh.
+# Removed 2026-12-27. See docs/ARCHITECTURE.md.
+.local/bin/claude-attach
+.local/bin/herdr-main-workspace

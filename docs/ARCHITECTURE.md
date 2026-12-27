@@ -2,13 +2,13 @@
 
 This repo has two independent layers:
 
-1. **General terminal and editor defaults** — shell config, Ghostty, herdr, tmux,
+1. **General terminal and editor defaults** — shell config, Ghostty, tmux,
    general VS Code settings, common CLI tools (`ripgrep`/`fd`/`bat`/`eza`/`fzf`,
    plus `kubectl`/krew/`kubectx`), and everyday aliases/scripts. Applies to
    **every** machine, including the restricted work laptop.
 2. **The remote Claude Code layer** — the persistent, always-on Claude Code
    host, and the clients that reach it. The *host* half is the server alone.
-   The *client* half — `claude-attach`, `claude-env`, `claude-vscode`, their
+   The *client* half — `claude-env`, `claude-vscode`, their
    aliases — applies everywhere, including the work laptop: those are SSH
    clients that execute nothing Claude-related locally, and reaching the
    server is what a client machine is for.
@@ -52,46 +52,39 @@ Two further pieces sit outside the role system:
 ## Why one always-on host
 
 Session state — the running `claude` process, its context, any long-lived
-background work — lives entirely on the server, in a [herdr](https://herdr.dev)
-session kept alive by systemd (`herdr-server.service`). No client holds any of
+background work — lives entirely on the server, in
+[Superlogical Rex](https://www.superlogical.com/rex/docs) sessions kept alive by
+systemd. No client holds any of
 it. Closing a laptop never matters, because nothing Claude-related runs on a
 laptop.
 
-herdr replaced tmux here on 2026-08-19. The reason was not multiplexing, which
-tmux did fine, but that herdr tracks each pane's agent as an agent: it knows
-whether claude is idle, working, blocked on a prompt, or done, and exposes that
-over a socket API. That turns three things from guesswork into queries — the
-sidebar showing every session's state at once, `verify-server.sh` asking
-directly whether claude is running rather than walking a pane's process tree,
-and anything that lists sessions reporting state instead of a bare "running". tmux is still
-installed for ad-hoc use, and `claude-tmux.service` is still on disk but
-disabled, so handing the session back is two `systemctl` commands rather than a
-re-provision.
-
-### Rex beside herdr (the trial)
-
-[Superlogical Rex](https://www.superlogical.com/rex/docs) runs beside herdr during
-a trial, not instead of it. The server is a systemd **user** unit (`rex.service`,
-socket-activated, kept up by lingering, started at boot by `rex-wake.service`)
-installed by `provision/lib/rex.sh`. There is no Rex `claude-main`: you pick or
-create one session per project in the app, or run `claude-open --rex <dir>`.
-herdr's unit, socket and state are untouched. The Macs attach with Rex for Mac over `ssh://claude-server`. herdr
-stays for the iPhone, the EliteBook, Hermes and as the plain-terminal way in,
-because Rex has no Linux or terminal client. Agent-to-agent waiting and prompting
-through Rex comes later, when Hermes moves. See
+Rex's server is a systemd **user** unit (`rex.service`, socket-activated, kept
+up by lingering, started at boot by `rex-wake.service`) installed by
+`provision/lib/rex.sh`. There is one session per project: pick or create it in
+the app, or run `claude-open <dir>`. Rex tracks each agent as an agent, so its
+session list shows which are idle, working, blocked on a prompt or done. See
 [`rex-cheatsheet.md`](rex-cheatsheet.md).
+
+Two others came before it. tmux held the session until 2026-08-19, then
+[herdr](https://herdr.dev) until 2026-12-27. herdr brought the agent states; Rex
+has those too, plus native Mac and iOS apps, and running both meant two places a
+session could be. What was given up: Rex has no Linux or terminal client, so a
+running session cannot be attached from a plain terminal. tmux stays installed
+as the way in when Rex is broken (the `ca` alias), and `claude-tmux.service` is
+still on disk, disabled.
+
+`provision/lib/herdr-removal.sh` takes herdr off a machine that still has it.
+It stops if herdr has an agent running, and leaves `~/.config/herdr` for you to
+delete. Delete that file from the repo once every machine has run its bootstrap.
 
 ## Access paths
 
-- **`personal` → server**: mesh VPN, direct. `claude-attach` runs a herdr
-  client locally and bridges it to the server's herdr session over ssh, so the
-  TUI renders on the laptop and a clipboard image paste reaches the remote
-  pane. `claude-attach --mosh` runs the client on the server instead, which is
-  the shape that survives a roaming link; `claude-attach --tmux` is the escape
-  hatch for when the herdr server itself is what's broken.
+- **`personal` → server**: Rex for Mac over ssh (`ssh://claude-server`): the LAN
+  address at home, the mesh VPN away. `ca` opens a plain tmux session on the
+  server for when Rex is what's broken.
 - **`work` → server**: split-tunnel VPN routed to the LAN only — no
-  `redirect-gateway`, so it never fights a corporate VPN's routing. Same
-  `claude-attach` workflow as `personal`, but `claude-server` has to be defined
+  `redirect-gateway`, so it never fights a corporate VPN's routing. Same Rex
+  workflow as `personal`, but `claude-server` has to be defined
   in `~/.ssh/config.local` because the managed tailnet Host block is skipped for
   this role. Claude Code itself is never installed on it; see
   [`docs/client-work-setup.md`](client-work-setup.md).
@@ -99,17 +92,16 @@ through Rex comes later, when Hermes moves. See
   is unavailable — a bad kernel update, a network misconfiguration — without
   needing physical presence.
 - **Second VPN environment**: an on-demand OpenVPN client on the server,
-  reached via `claude-env`, a separate *named* herdr session. Named rather than
-  a workspace inside `claude-main`: a named session gets its own server and
-  socket, so nothing from that environment appears in the main session's
-  sidebar.
+  reached via `claude-env`, a Rex session of its own with its own directory
+  (`~/workspace/claude-env`), so its conversations stay out of the other
+  projects.
 - **Phone → server**: Rex for iOS, host `ssh://<user>@ubuntu-home`, with the
   Tailscale app on the phone. Tailscale SSH shows its browser check in the
   app (the same 12-hour check as the Macs, which is why the phone needs no
   key) and then connects. The app's pairing option needs Rex's built-in
   Tailscale (`rex server tailscale pair`), which is deliberately off. The
-  fallback is Termius + Mosh into herdr (`tput reset; herdr`, see
-  [`docs/herdr-cheatsheet.md`](herdr-cheatsheet.md)). A Telegram bot used to
+  fallback is Termius + Mosh into tmux (see
+  [`docs/rex-cheatsheet.md`](rex-cheatsheet.md#when-rex-is-what-is-broken)). A Telegram bot used to
   do this job and was retired 2026-12-05: it was the one access path that
   wasn't SSH, so it was the one with a bearer token that could leak.
 - **Phone → Hermes**: Hermes' own Telegram gateway, a bot that chats
@@ -167,8 +159,8 @@ a manual check in the gateway's UI — it can't be verified from the server.
 ## The second VPN environment
 
 That environment's OpenVPN client runs **directly on the server** under
-systemd (`openvpn-client@client-env`), with its own named herdr session
-(`claude-env`, distinct from `claude-main`).
+systemd (`openvpn-client@client-env`), with its own Rex session
+(`claude-env`).
 
 It was originally isolated inside a `gluetun` container in its own network
 namespace, on the stated constraint that this client and the mesh VPN must
@@ -311,7 +303,7 @@ from a pinned commit of its private repo rather than pulled from a registry.
       every other machine and can attach to the server's session over SSH.
 - [ ] The two VPN paths never contend for the server's default route.
 - [ ] A server reboot restores everything — mesh VPN, ssh bindings,
-      and the `claude-main` herdr workspace with `claude` already running — with
+      and the Rex sessions with their Claude Code conversations — with
       no manual steps (verify per [`docs/server-setup.md`](server-setup.md)).
 - [ ] The role scheme fails closed: a machine that never declared a role gets
       the general layer only.

@@ -35,7 +35,7 @@ echo "OK: idempotent"
 # nothing locally, so every role gets them, including the restricted ones that
 # must never have the CLI installed. What a restricted role must NOT get is
 # claude-session, the wrapper that execs claude in the current shell.
-client_files=(.local/bin/claude-attach .local/bin/claude-env .local/bin/claude-vscode .config/shell/source/70_claude.sh)
+client_files=(.local/bin/claude-env .local/bin/claude-vscode .config/shell/source/70_claude.sh)
 fail=0
 
 expect_absent() {
@@ -60,6 +60,7 @@ else expect_absent .local/bin/claude-session; fi
 # claude-telegram-bot must be gone everywhere (dotfiles/.chezmoiremove).
 if [ "$ROLE" = "server" ]; then expect_present .local/bin/claude-open; else expect_absent .local/bin/claude-open; fi
 expect_absent .local/bin/claude-telegram-bot
+expect_absent .local/bin/claude-attach
 
 # Every role gets the Rex config: the Mac app runs actions from its own copy.
 expect_present .config/rex/init.lua

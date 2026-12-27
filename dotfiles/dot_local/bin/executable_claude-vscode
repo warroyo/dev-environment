@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
-# One shortcut for both halves of the workflow: open VS Code Remote-SSH on
-# the Claude Code server, then attach this terminal to the persistent
-# claude-main tmux session (same as claude-attach).
+# Open VS Code Remote-SSH on the Claude Code server.
 #
-# The two are independent connections, not a paired one. Claude Code's live
-# IDE integration (inline diffs, selection context) only pairs with a VS Code
-# window when `claude` itself is launched from *that window's* integrated
-# terminal. claude-main was started by claude-tmux.service, not from inside
-# VS Code, so the window this opens is a manual file/diff browser only — it
-# won't light up with live diffs from what happens in the tmux session.
+# The window is a file and diff browser, not paired with any Claude session.
+# Claude Code's live IDE integration (inline diffs, selection context) only
+# pairs with a VS Code window when `claude` is launched from *that window's*
+# integrated terminal, and the Rex sessions are not.
 set -euo pipefail
 
 HOST="${CLAUDE_SERVER_HOST:-claude-server}"
@@ -32,7 +28,7 @@ folder="${1:-}"
 
 # Clear the Tailscale SSH check (a login URL, once every 12 hours) here, where
 # its URL is visible. Remote-SSH would otherwise sit waiting on it in a log
-# nobody reads. See claude-attach.
+# nobody reads.
 ssh "$HOST" true || {
   echo "claude-vscode: ssh to $HOST failed." >&2
   exit 1
@@ -43,5 +39,3 @@ if [ -z "$folder" ]; then
 fi
 
 code --remote "ssh-remote+${HOST}" "$folder"
-
-exec claude-attach

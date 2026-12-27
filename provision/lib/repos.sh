@@ -15,7 +15,7 @@
 # is on the work laptop deliberately now: it holds personal lab notes, nothing
 # customer-related, and it is plain markdown, not Claude Code.
 #
-# Why this exists at all: ~/workspace was previously just a directory the herdr
+# Why this exists at all: ~/workspace was previously just a directory the
 # session started in, and whatever repos lived under it were cloned by hand on
 # each machine. That made the blog writing flow un-reproducible — /post-ideas
 # reads ~/second-brain and claude-open opens dirs under ~/workspace, so both
