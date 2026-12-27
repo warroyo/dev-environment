@@ -8,7 +8,7 @@ their own LiteLLM key and see only the servers that key is granted.
 ```
 Claude Code ──key: claude-code──┐
                                 ├─▶ LiteLLM :4000/mcp ──token──▶ content curator :8090/mcp
-Hermes lab  ──key: hermes-lab───┘      (per-key allowlist)
+Hermes lab  ──key: hermes-lab───┘      (per-key allowlist)  └─▶ Music Assistant media-pi:8095/mcp
 Hermes restricted, scripts, curator: no MCP servers
 ```
 
@@ -21,8 +21,8 @@ Hermes restricted, scripts, curator: no MCP servers
   its own registration of each server.
 - LiteLLM logs MCP calls with the client's key, next to the model spend.
 
-Today only the content curator's MCP is behind it. A second server (a Gmail
-sorter is planned) is a few lines, below.
+Behind it today: the content curator, and Music Assistant's built-in server on
+`media-pi` ([music-host.md](music-host.md)). A Gmail sorter is planned.
 
 ## How it is wired
 
@@ -71,6 +71,12 @@ Things that are not obvious:
    in `_litellm_config` (or `mcp_tool_permissions` per key in
    `_litellm_key_mcp`), naming tools without the server prefix.
 5. Run `./provision/local-ai-setup.sh`.
+6. Restart what was already running, since clients list the tools when they
+   connect: `hermes gateway stop --all && hermes gateway start`, and a new
+   Claude Code session.
+
+A server on another lab machine works too: use its tailnet name in the url, so
+the token is encrypted on the way.
 
 ## Grant a key
 

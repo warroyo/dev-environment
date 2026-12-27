@@ -37,6 +37,32 @@ Pi keeps its memory off that 8GB machine.
    `ansible/play lab -K`.
 3. `ansible/play music`.
 
+## Asking for music: MCP
+
+Music Assistant's own AI plugins (*OpenAI Compatible* and the features on top of
+it) only write text such as playlist descriptions and trivia; they do not choose
+songs, so they are not set up. For recommendations an agent uses the built-in
+MCP server (Settings → AI → *Enable the built-in MCP server*) through LiteLLM's
+MCP gateway ([mcp-gateway.md](mcp-gateway.md)). Hermes `lab` and Claude Code have access.
+
+It can search the library and the connected streaming services, read recently
+played tracks, favorites and playlists, play and control players, and add tracks to an existing playlist.
+It cannot create a playlist.
+
+1. In Music Assistant, Settings → Profile → Security → Long-lived access
+   tokens: create one named `litellm`.
+2. On the server, paste it when asked:
+
+   ```sh
+   install -d -m 700 ~/.secrets/music-assistant
+   (umask 077; read -rs t; printf '%s\n' "$t" > ~/.secrets/music-assistant/mcp-token)
+   ```
+
+3. Run `./provision/local-ai-setup.sh`, then restart Hermes:
+   `hermes gateway stop --all && hermes gateway start`.
+
+The token acts as the user who made it, and only LiteLLM holds it.
+
 ## Moving or restoring state
 
 `music_seed` unpacks a tarball of Music Assistant's `/data` into

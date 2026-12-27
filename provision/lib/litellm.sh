@@ -100,13 +100,19 @@ LITELLM_CLIENTS="${LITELLM_CLIENTS:-hermes-lab hermes-restricted scripts content
 # MCP servers behind the gateway (see MCP GATEWAY above): name|url|token file|description.
 # The content curator's token file and port are set in lib/content-curator.sh;
 # keep them in step. Names use underscores, never "-".
+# music_assistant is Music Assistant's built-in server on another machine, reached
+# by its tailnet name so its token is encrypted on the way; the token is made by
+# hand in its web UI (docs/music-host.md).
 LITELLM_MCP_SERVERS=(
   "content_curator|http://127.0.0.1:8090/mcp|${HOME}/.secrets/content-curator/api-token|Content curator: picks, feedback, sources and its weekly review"
+  "music_assistant|http://media-pi:8095/mcp|${HOME}/.secrets/music-assistant/mcp-token|Music Assistant: search the library and streaming services, recently played, favorites and playlists, and control playback"
 )
 # client:server. Every client not listed gets no MCP servers at all.
 LITELLM_MCP_GRANTS=(
   "claude-code:content_curator"
   "hermes-lab:content_curator"
+  "claude-code:music_assistant"
+  "hermes-lab:music_assistant"
 )
 LITELLM_MCP_ENV="${LITELLM_MCP_ENV:-$LITELLM_SECRETS_DIR/mcp.env}"
 # What Claude Code and the Hermes lab profile call the gateway. A tool then reads
