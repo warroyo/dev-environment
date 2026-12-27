@@ -45,8 +45,8 @@ songs, so they are not set up. For recommendations an agent uses the built-in
 MCP server (Settings → AI → *Enable the built-in MCP server*) through LiteLLM's
 MCP gateway ([mcp-gateway.md](mcp-gateway.md)). Hermes `lab` and Claude Code have access.
 
-It can search the library, read recently played tracks, favorites and
-playlists, play and control players, and add tracks to an existing playlist.
+It can search the library and the connected streaming services, read recently
+played tracks, favorites and playlists, play and control players, and add tracks to an existing playlist.
 It cannot create a playlist.
 
 1. In Music Assistant, Settings → Profile → Security → Long-lived access

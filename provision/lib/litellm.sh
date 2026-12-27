@@ -105,7 +105,7 @@ LITELLM_CLIENTS="${LITELLM_CLIENTS:-hermes-lab hermes-restricted scripts content
 # hand in its web UI (docs/music-host.md).
 LITELLM_MCP_SERVERS=(
   "content_curator|http://127.0.0.1:8090/mcp|${HOME}/.secrets/content-curator/api-token|Content curator: picks, feedback, sources and its weekly review"
-  "music_assistant|http://media-pi:8095/mcp|${HOME}/.secrets/music-assistant/mcp-token|Music Assistant: search the music library, recently played, favorites and playlists, and control playback"
+  "music_assistant|http://media-pi:8095/mcp|${HOME}/.secrets/music-assistant/mcp-token|Music Assistant: search the library and streaming services, recently played, favorites and playlists, and control playback"
 )
 # client:server. Every client not listed gets no MCP servers at all.
 LITELLM_MCP_GRANTS=(
