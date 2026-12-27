@@ -86,7 +86,7 @@ Kept on the server, never in this repo:
    `ansible/play lab -K`.
 3. `ansible/play media`.
 4. Set up the apps in their web UIs, in this order. The lab homepage,
-   `http://media-pi:3000`, links to each:
+   `http://media-pi`, links to each:
    1. **qBittorrent** (`:8080`, temporary password in `docker logs
       qbittorrent`): set a password, turn on *Bypass authentication for
       clients on localhost* so Gluetun can set the forwarded port, set the

@@ -1,6 +1,6 @@
 # Outfit picker
 
-A household wardrobe web app (`warroyo/outfit-picker`, private) on
+A household wardrobe web app (`warroyo/wardrobe`, private) on
 `ubuntu-home`. ChatGPT saves clothes to Google Drive, the app reads Drive, and
 `local-qwen` suggests outfits.
 
