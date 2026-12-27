@@ -33,14 +33,16 @@ and run the play.
   work at home with or without Tailscale: MagicDNS answers for tailnet
   machines, and the UniFi gateway answers from DHCP host names. Away from
   home, the tailnet machines work over Tailscale; the NAS, UniFi and glkvm
-  need UniFi Teleport. The ubuntu-home apps (`ubuntu-home.<tailnet>.ts.net`)
-  are on the tailnet only, by design.
+  need UniFi Teleport. The second-brain site and the Spanish tutor
+  (`ubuntu-home.<tailnet>.ts.net`) are on the tailnet only, by design. The
+  wardrobe has two links: "Wardrobe" uses the LAN address and works at home
+  without Tailscale, and "Wardrobe (away)" uses the tailnet.
 - **Checks go over the LAN.** The Pi is a tagged tailnet node, and tagged
   nodes cannot open connections into the tailnet (see
   [lab-access.md](lab-access.md)), so `siteMonitor` probes the LAN
   addresses in `lab_lan`. Keep those fixed with DHCP reservations in UniFi.
-  `ubuntu-home`'s apps are published only on the tailnet with `tailscale
-  serve`, so they show links without a dot.
+  The second-brain site and the Spanish tutor are published only on the
+  tailnet with `tailscale serve`, so they show links without a dot.
 - **Nothing private in the repo.** The tailnet's DNS suffix and the Grafana
   Cloud URL are read on the server when the play runs, from `tailscale
   status` and `~/.secrets/grafana/dashboards.env`.
