@@ -37,25 +37,31 @@ Pi keeps its memory off that 8GB machine.
    `ansible/play lab -K`.
 3. `ansible/play music`.
 
-## AI features
+## Asking for music: MCP
 
-Music Assistant's *OpenAI Compatible* plugin uses the lab's model for AI Radio,
-Music Quiz trivia and answer suggestions, and Smart Playlist descriptions. It
-reaches LiteLLM through the LAN door ([ai-on-the-lan.md](ai-on-the-lan.md)).
-Set up once, in the web UI; it is kept in `/opt/music/data`.
+Music Assistant's own AI plugins (*OpenAI Compatible* and the features on top of
+it) only write text such as playlist descriptions and trivia; they do not choose
+songs, so they are not set up. For recommendations an agent uses the built-in
+MCP server (Settings → AI → *Enable the built-in MCP server*) through LiteLLM's
+MCP gateway ([mcp-gateway.md](mcp-gateway.md)). Hermes `lab` and Claude Code have access.
 
-Settings → Plugins → Add a plugin → **OpenAI Compatible**:
+It can search the library, read recently played tracks, favorites and
+playlists, play and control players, and add tracks to an existing playlist.
+It cannot create a playlist.
 
-| Field | Value |
-|---|---|
-| Service | Something else |
-| API base URL | `http://10.10.2.116:4001/v1` |
-| API key | `~/.secrets/litellm/music-assistant.key` on the server |
-| Models | `local-qwen-fast` |
-| Image models | empty: the lab serves none |
+1. In Music Assistant, Settings → Profile → Security → Long-lived access
+   tokens: create one named `litellm`.
+2. On the server, paste it when asked:
 
-`local-qwen-fast` has thinking off. The plugin cannot turn it off, and gives up
-on an answer after 120 seconds.
+   ```sh
+   install -d -m 700 ~/.secrets/music-assistant
+   (umask 077; read -rs t; printf '%s\n' "$t" > ~/.secrets/music-assistant/mcp-token)
+   ```
+
+3. Run `./provision/local-ai-setup.sh`, then restart Hermes:
+   `hermes gateway stop --all && hermes gateway start`.
+
+The token acts as the user who made it, and only LiteLLM holds it.
 
 ## Moving or restoring state
 

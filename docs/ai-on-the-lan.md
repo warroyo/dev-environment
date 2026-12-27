@@ -43,8 +43,7 @@ and LiteLLM's own clients do not notice.
 2. Run `./provision/local-ai-setup.sh`. The key is written to
    `~/.secrets/litellm/<name>.key`, with no MCP servers unless
    `LITELLM_MCP_GRANTS` lists some ([mcp-gateway.md](mcp-gateway.md)).
-3. Give the app the base URL, the key and a model: `local-qwen`, or
-   `local-qwen-fast` if it cannot turn thinking off itself and gives up early.
+3. Give the app the base URL, the key and the model `local-qwen`.
 
 Do not hand out a key made in the admin UI without setting its MCP scope: a
 key without one can use every MCP server.

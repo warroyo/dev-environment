@@ -49,7 +49,6 @@ drives llama-swap:
 | LiteLLM model | Goes to |
 |---|---|
 | `local-qwen` | the first entry of `llama_swap_preload` (the working model) |
-| `local-qwen-fast` | the same model with thinking off, for clients that cannot turn it off themselves |
 | `local-embed` | the embedding model (`alias: local-embed` in group_vars), for `/v1/embeddings` |
 | every `llama_swap_models` name | that model on llama-swap |
 
@@ -72,7 +71,6 @@ loaded makes llama-swap swap, and Flash-Next takes 1-2 minutes to load.
 | `~/.secrets/litellm/content-curator.key` | the content curator ([warroyo/content-curator](https://github.com/warroyo/content-curator)) |
 | `~/.secrets/litellm/spanish-tutor.key` | the Spanish tutor ([warroyo/spanish-tutor](https://github.com/warroyo/spanish-tutor), [spanish-tutor.md](spanish-tutor.md)) |
 | `~/.secrets/litellm/outfit-picker.key` | the outfit picker (warroyo/outfit-picker, private) |
-| `~/.secrets/litellm/music-assistant.key` | Music Assistant on `media-pi` ([music-host.md](music-host.md)) |
 | `~/.secrets/litellm/claude-code.key` | Claude Code, for the MCP gateway only |
 | `~/.secrets/litellm/mcp.env` | generated: tokens of the MCP servers behind the gateway, for the container |
 | `~/.secrets/litellm/ask-qwen.key` | `ask-qwen`, the one-shot helper Claude pipes inputs into |

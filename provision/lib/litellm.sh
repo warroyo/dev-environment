@@ -94,21 +94,25 @@ LITELLM_UPSTREAM="${LITELLM_UPSTREAM:-http://evo-x2:8080/v1}"
 # (github.com/warroyo/spanish-tutor) and the outfit picker
 # (github.com/warroyo/outfit-picker). Open WebUI joins when it is installed.
 # claude-code is Claude Code on this box, which uses LiteLLM for MCP only;
-# ask-qwen is the one-shot helper Claude pipes big inputs into (docs/local-ai.md);
-# music-assistant runs on another machine and comes in through the LAN door
-# (lib/litellm-lan.sh).
-LITELLM_CLIENTS="${LITELLM_CLIENTS:-hermes-lab hermes-restricted scripts content-curator claude-code ask-qwen spanish-tutor outfit-picker music-assistant}"
+# ask-qwen is the one-shot helper Claude pipes big inputs into (docs/local-ai.md).
+LITELLM_CLIENTS="${LITELLM_CLIENTS:-hermes-lab hermes-restricted scripts content-curator claude-code ask-qwen spanish-tutor outfit-picker}"
 
 # MCP servers behind the gateway (see MCP GATEWAY above): name|url|token file|description.
 # The content curator's token file and port are set in lib/content-curator.sh;
 # keep them in step. Names use underscores, never "-".
+# music_assistant is Music Assistant's built-in server on another machine, reached
+# by its tailnet name so its token is encrypted on the way; the token is made by
+# hand in its web UI (docs/music-host.md).
 LITELLM_MCP_SERVERS=(
   "content_curator|http://127.0.0.1:8090/mcp|${HOME}/.secrets/content-curator/api-token|Content curator: picks, feedback, sources and its weekly review"
+  "music_assistant|http://media-pi:8095/mcp|${HOME}/.secrets/music-assistant/mcp-token|Music Assistant: search the music library, recently played, favorites and playlists, and control playback"
 )
 # client:server. Every client not listed gets no MCP servers at all.
 LITELLM_MCP_GRANTS=(
   "claude-code:content_curator"
   "hermes-lab:content_curator"
+  "claude-code:music_assistant"
+  "hermes-lab:music_assistant"
 )
 LITELLM_MCP_ENV="${LITELLM_MCP_ENV:-$LITELLM_SECRETS_DIR/mcp.env}"
 # What Claude Code and the Hermes lab profile call the gateway. A tool then reads
@@ -354,9 +358,6 @@ EOF
 #                       Clients should ask for this, so a bake-off result is a
 #                       one-line change in group_vars, not a change in every
 #                       client.
-#   local-qwen-fast     the same loaded model with thinking off, for clients that
-#                       cannot ask for that themselves and give up early, such
-#                       as Music Assistant (120 s).
 #   <llama-swap name>   every model llama-swap serves, by its own name.
 #   <alias>             a model's `alias` from group_vars, such as local-embed
 #                       for the embedding model, so clients name a role rather
@@ -410,13 +411,10 @@ def entry(name, target):
         e["model_info"] = {"mode": mode}
     return e
 
-fast = entry("local-qwen-fast", working)
-fast["litellm_params"]["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
-
 aliases = [entry(m["alias"], n) for n, m in models.items() if m.get("alias")]
 
 cfg = {
-    "model_list": [entry("local-qwen", working), fast]
+    "model_list": [entry("local-qwen", working)]
                   + aliases
                   + [entry(n, n) for n in models],
     "router_settings": {"num_retries": 0},
