@@ -20,12 +20,15 @@ lab_lan:
   nas: 10.10.2.2
   glkvm: 10.10.2.34
   unifi: 10.10.2.254
+  ubuntu_home: 10.10.2.116
 
 # Links open on your own device and use bare host names, which resolve both
 # ways: MagicDNS answers for tailnet machines when Tailscale is on, and the
 # UniFi gateway answers from DHCP host names on the LAN. The ubuntu-home apps
-# are the exception: tailscale serve publishes them on the tailnet only. `check` is what
-# Homepage probes from the Pi; leave it out where the Pi cannot reach.
+# are the exception: tailscale serve publishes them on the tailnet. The wardrobe
+# is on the LAN too, by address (it refuses the bare host name), so it has one
+# link for home and one for away. `check` is what Homepage probes from the Pi;
+# leave it out where the Pi cannot reach.
 lab_homepage_groups:
   - name: Watch · media-home
     services:
@@ -44,7 +47,8 @@ lab_homepage_groups:
     services:
       - {name: Second brain, href: "https://ubuntu-home.{{ lab_tailnet }}/", icon: obsidian.png, desc: The vault as a site}
       - {name: Spanish tutor, href: "https://ubuntu-home.{{ lab_tailnet }}:8443/", icon: mdi-translate, desc: Typed practice}
-      - {name: Wardrobe, href: "https://ubuntu-home.{{ lab_tailnet }}:8444/", icon: mdi-hanger, desc: Clothes and outfits}
+      - {name: Wardrobe, href: "http://{{ lab_lan.ubuntu_home }}:8097/", icon: mdi-hanger, desc: Clothes and outfits, check: "http://{{ lab_lan.ubuntu_home }}:8097/healthz"}
+      - {name: Wardrobe (away), href: "https://ubuntu-home.{{ lab_tailnet }}:8444/", icon: mdi-hanger, desc: Away from home over Tailscale}
   - name: Infrastructure
     services:
       - {name: homeNAS, href: "http://homeNAS:5000", icon: synology.png, desc: Synology DSM, check: "http://{{ lab_lan.nas }}:5000"}
