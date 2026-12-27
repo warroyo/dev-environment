@@ -39,8 +39,7 @@ sudo for the systemd units.
 `~/.local/share/litellm`, run by `litellm.service`:
 
 - **litellm**, pinned by tag and digest, with host networking so it resolves
-  `evo-x2` through MagicDNS. Listens on `127.0.0.1:4000` only. Apps on other
-  lab machines come in through [ai-on-the-lan.md](ai-on-the-lan.md).
+  `evo-x2` through MagicDNS. Listens on `127.0.0.1:4000` only.
 - **postgres**, for virtual keys and spend logs, on `127.0.0.1:5433`.
 
 Models come from `ansible/group_vars/inference.yml`, the file that also

@@ -121,7 +121,6 @@ not source paths — verify with `chezmoi ignored`.
 - [`docs/server-setup.md`](docs/server-setup.md)
 - [`docs/local-ai.md`](docs/local-ai.md) — LiteLLM gateway and Hermes Agent
   on the server, and how Claude delegates to Hermes
-- [`docs/ai-on-the-lan.md`](docs/ai-on-the-lan.md) — LiteLLM for apps on other lab machines
 - [`docs/mcp-gateway.md`](docs/mcp-gateway.md) — LiteLLM as the MCP gateway:
   servers, per-key access, adding one
 - [`docs/content-curator.md`](docs/content-curator.md) — the feed curator on
