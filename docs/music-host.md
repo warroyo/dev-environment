@@ -37,6 +37,26 @@ Pi keeps its memory off that 8GB machine.
    `ansible/play lab -K`.
 3. `ansible/play music`.
 
+## AI features
+
+Music Assistant's *OpenAI Compatible* plugin uses the lab's model for AI Radio,
+Music Quiz trivia and answer suggestions, and Smart Playlist descriptions. It
+reaches LiteLLM through the LAN door ([ai-on-the-lan.md](ai-on-the-lan.md)).
+Set up once, in the web UI; it is kept in `/opt/music/data`.
+
+Settings → Plugins → Add a plugin → **OpenAI Compatible**:
+
+| Field | Value |
+|---|---|
+| Service | Something else |
+| API base URL | `http://10.10.2.116:4001/v1` |
+| API key | `~/.secrets/litellm/music-assistant.key` on the server |
+| Models | `local-qwen-fast` |
+| Image models | empty: the lab serves none |
+
+`local-qwen-fast` has thinking off. The plugin cannot turn it off, and gives up
+on an answer after 120 seconds.
+
 ## Moving or restoring state
 
 `music_seed` unpacks a tarball of Music Assistant's `/data` into

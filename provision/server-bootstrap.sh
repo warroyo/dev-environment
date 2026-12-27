@@ -1213,10 +1213,14 @@ install_codex_daemon_service
 # Hermes integration.
 # shellcheck source=lib/litellm.sh
 source "${SCRIPT_DIR}/lib/litellm.sh"
+# shellcheck source=lib/litellm-lan.sh
+source "${SCRIPT_DIR}/lib/litellm-lan.sh"
 # shellcheck source=lib/hermes.sh
 source "${SCRIPT_DIR}/lib/hermes.sh"
 log "Installing the LiteLLM gateway"
 install_litellm || true
+log "Opening LiteLLM to the lab LAN"
+install_litellm_lan || true
 log "Installing Hermes Agent"
 if ensure_hermes; then
   install_hermes_sandbox_net || true

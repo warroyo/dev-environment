@@ -506,6 +506,37 @@ if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null |
 fi
 
 # ---------------------------------------------------------------------------
+section "LiteLLM on the LAN (docs/ai-on-the-lan.md)"
+# Optional: not installed is a warning.
+if ! systemctl cat litellm-lan.service >/dev/null 2>&1; then
+  warn "litellm-lan.service not installed — run provision/local-ai-setup.sh"
+else
+  systemctl is-enabled --quiet litellm-lan.service 2>/dev/null \
+    && ok "litellm-lan.service enabled (starts on boot)" \
+    || bad "litellm-lan.service NOT enabled — re-run provision/local-ai-setup.sh"
+  systemctl is-active --quiet litellm-lan.service \
+    && ok "litellm-lan.service active" \
+    || bad "litellm-lan.service not active — check: journalctl -u litellm-lan -n 30"
+  lan_door="$(ss -Hltn 'sport = :4001' | awk '{print $4}')"
+  if [[ "$lan_door" =~ ^10\.10\.2\.[0-9]+:4001$ ]]; then
+    ok "port 4001 listens on ${lan_door} only"
+    # 401 is LiteLLM asking for a key, so the path goes through.
+    for p in /v1/models /mcp; do
+      code="$(curl -s -m 10 -o /dev/null -w '%{http_code}' "http://${lan_door}${p}")"
+      [ "$code" = 401 ] && ok "${p} is reachable and needs a key" \
+        || bad "${p} answered ${code} without a key — expected 401"
+    done
+    for p in / /ui/ /metrics/ /key/list /v1/mcp/server /openapi.json; do
+      code="$(curl -s -m 10 -o /dev/null -w '%{http_code}' "http://${lan_door}${p}")"
+      [ "$code" = 404 ] && ok "${p} is not published" \
+        || bad "${p} answered ${code} on the LAN — expected 404"
+    done
+  else
+    bad "port 4001 should listen on the wired lab address only, found: ${lan_door:-nothing}"
+  fi
+fi
+
+# ---------------------------------------------------------------------------
 section "Spanish tutor (docs/spanish-tutor.md)"
 # Optional, like the rest of the local AI stack: not installed is a warning.
 if ! systemctl cat spanish-tutor.service >/dev/null 2>&1; then

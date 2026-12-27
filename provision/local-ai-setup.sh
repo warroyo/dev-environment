@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # The local-model half of the agent stack on the server, on its own: the
-# LiteLLM gateway, then Hermes Agent with its Docker sandbox (docs/local-ai.md).
+# LiteLLM gateway and its LAN door, then Hermes Agent with its Docker sandbox (docs/local-ai.md).
 #
 #   ./provision/local-ai-setup.sh
 #
@@ -23,11 +23,16 @@ SUDO="sudo"
 
 # shellcheck source=lib/litellm.sh
 source "${SCRIPT_DIR}/lib/litellm.sh"
+# shellcheck source=lib/litellm-lan.sh
+source "${SCRIPT_DIR}/lib/litellm-lan.sh"
 # shellcheck source=lib/hermes.sh
 source "${SCRIPT_DIR}/lib/hermes.sh"
 
 log "Installing the LiteLLM gateway"
 install_litellm
+
+log "Opening LiteLLM to the lab LAN"
+install_litellm_lan || true
 
 log "Installing Hermes Agent"
 ensure_hermes
