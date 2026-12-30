@@ -6,7 +6,7 @@ A household wardrobe web app (`warroyo/wardrobe`, private) on
 
 | Where | Address |
 |---|---|
-| Home Wi-Fi and the wired lab network | `http://10.10.2.116:8097/` |
+| Home Wi-Fi and the wired lab network | `http://wardrobe.home.lab:8097/` or `http://10.10.2.116:8097/` |
 | Tailnet | `https://ubuntu-home.<tailnet>.ts.net:8444/` |
 
 The app has no login. Anyone on those networks, and every member of the tailnet,
