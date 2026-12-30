@@ -24,4 +24,4 @@ source "${SCRIPT_DIR}/lib/demo-tools.sh"
 log "Installing the CLI demo tools"
 install_demo_tools
 
-log "Done. demo-render comes with the dotfiles: chezmoi apply"
+log "Done. demo-render and the other demo-* scripts come with the dotfiles: chezmoi apply"

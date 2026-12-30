@@ -38,7 +38,10 @@ for work in flight that neither shows yet.
 - Lab changes are code in dev-environment: bash for first boot, Ansible for
   managed targets, chezmoi for dotfiles. Never propose a hand change over SSH;
   a fix found live goes into the repo and is applied by running it.
-- `ubuntu-home` is the only agent host. Other machines are targets or clients.
+- `ubuntu-home` is the agent host. The one exception is the personal Mac, where
+  Claude Code runs for browser demos only (`docs/browser-demos.md`). Other
+  machines are targets or clients. On the Mac, do no lab work: say it belongs
+  on `ubuntu-home`.
 - The work laptop is out of scope beyond what dev-environment's `work` role
   already gives it.
 - Write lab notes to the vault only through the `second-brain` skill, never as

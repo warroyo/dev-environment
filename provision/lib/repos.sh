@@ -4,12 +4,14 @@
 #     ensure_repo <url> <dest>     clone if missing, otherwise leave alone
 #     ensure_work_repos            the actual list (server)
 #     ensure_vault_repo            the vault alone (both Macs)
+#     link_vault_tooling           its skills and scripts (server, personal Mac)
 #
 # ensure_work_repos is SERVER ONLY, for the same reason the rest of the Claude
 # Code layer is server-only: this is the machine that runs the CLI, so it is
 # the machine that needs the blog checkout and the prose skill. The two client
-# bootstraps source this file for ensure_vault_repo and nothing else — the Macs
-# are where Obsidian opens the vault.
+# bootstraps source this file for ensure_vault_repo, since the Macs are where
+# Obsidian opens the vault. The personal Mac, which has Claude Code for browser
+# demos, also links the vault's tooling and will-prose.
 #
 # The vault used to be server-only too, back when it was just the dev log. It
 # is on the work laptop deliberately now: it holds personal lab notes, nothing
@@ -211,9 +213,9 @@ link_bin() {
 # IS started inside the vault would otherwise load each skill twice, once as a
 # project skill and once through these links.
 #
-# SERVER ONLY, which is now the whole of the role gating for these five: the
-# vault is cloned on the Macs too, files and all, but nothing links them there,
-# and there is no Claude Code there to run them.
+# Called by the server and personal bootstraps only, which is the whole of the
+# role gating for these five: the work laptop has the vault too, files and all,
+# but nothing links them there, and there is no Claude Code there to run them.
 #
 # Symlinks into the checkout, so a tooling change pushed from any machine is
 # live here at the next pull with no bootstrap re-run. If the clone above

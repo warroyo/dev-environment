@@ -1,8 +1,9 @@
 # Personal MacBook Air setup (role: `personal`)
 
-The full Claude Code client, reached over Tailscale. Gets both layers:
-general terminal/editor defaults, and the Claude-specific
-Rex and `claude-env` workflow.
+The full client of the server's Claude Code sessions, reached over Tailscale.
+Gets both layers: general terminal/editor defaults, and the Claude-specific Rex
+and `claude-env` workflow. It also has a local Claude Code, for browser demos
+only: see [`browser-demos.md`](browser-demos.md).
 
 ## 1. Run the bootstrap script
 
@@ -13,8 +14,9 @@ cd ~/dev-environment
 ```
 
 Installs Tailscale, Ghostty, Mosh, chezmoi, gh, Obsidian, and VS Code + the Remote-SSH
-extension via Homebrew, and ends by applying the dotfiles
-(`chezmoi init --apply`).
+extension via Homebrew, and applies the dotfiles (`chezmoi init --apply`). For
+browser demos it also installs Chrome, Node, ffmpeg and Claude Code. Run
+`claude` once to log in.
 
 It also writes `/etc/resolver/corp.example` so the lab's internal zone — and only
 that zone — resolves through the server's dnsmasq, pointed at the server's
