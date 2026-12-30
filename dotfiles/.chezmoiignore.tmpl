@@ -110,6 +110,11 @@
   Same rule: no settings to guard where Claude Code does not run.
 */}}
 .claude/settings.json
+{{/*
+  Renders CLI demo recordings with agg and ffmpeg, which only the server
+  bootstrap installs (docs/cli-demos.md).
+*/}}
+.local/bin/demo-render
 {{- end }}
 
 {{- if or (eq .role "server") (eq .role "personal") }}
