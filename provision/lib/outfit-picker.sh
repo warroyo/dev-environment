@@ -81,6 +81,8 @@ OUTFIT_PICKER_LAN_PREFIX="${OUTFIT_PICKER_LAN_PREFIX:-10.10.2.}"
 OUTFIT_PICKER_LAN_ADDRESS="${OUTFIT_PICKER_LAN_ADDRESS:-}"
 # Who may open it on the LAN: the wired lab network and home Wi-Fi.
 OUTFIT_PICKER_NETWORKS="${OUTFIT_PICKER_NETWORKS:-10.10.2.0/24,192.168.1.0/24}"
+# Its name in the home DNS. The app refuses any host name it was not given.
+OUTFIT_PICKER_LAN_NAME="${OUTFIT_PICKER_LAN_NAME:-wardrobe.home.lab}"
 OUTFIT_PICKER_PROJECT="${OUTFIT_PICKER_PROJECT:-outfit-picker-live}"
 # Where the app ran before it was deployed from here. Its data is copied once.
 OUTFIT_PICKER_OLD_PROJECT="${OUTFIT_PICKER_OLD_PROJECT:-outfit-picker}"
@@ -315,8 +317,8 @@ services:
       OUTFIT_DATA_DIR: /data
       OUTFIT_LAN_ADDRESS: "${OUTFIT_PICKER_LAN_ADDRESS}"
       OUTFIT_ALLOWED_NETWORKS: "${OUTFIT_PICKER_NETWORKS}"
-      # The name tailscale serve passes on.
-      OUTFIT_ALLOWED_HOSTS: "$(_outfit_tailnet_name)"
+      # The name tailscale serve passes on, and the name on the LAN.
+      OUTFIT_ALLOWED_HOSTS: "$(_outfit_tailnet_name),${OUTFIT_PICKER_LAN_NAME}"
       TZ: "${tz:-America/Denver}"
       OUTFIT_DRIVE_KEY_FILE: /run/outfit/drive-key.json
       OUTFIT_LLM_KEY_FILE: /run/outfit/llm.key
