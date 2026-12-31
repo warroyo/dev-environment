@@ -297,6 +297,13 @@ if command -v npm >/dev/null 2>&1; then
 fi
 
 # ---------------------------------------------------------------------------
+# CLI demo recording: demo-magic, asciinema, agg, ffmpeg (docs/cli-demos.md).
+# shellcheck source=lib/demo-tools.sh
+source "${SCRIPT_DIR}/lib/demo-tools.sh"
+log "Installing the CLI demo tools"
+install_demo_tools
+
+# ---------------------------------------------------------------------------
 # Go — the official tarball into /usr/local/go, not apt.
 #
 # Ubuntu's `golang-go` trails upstream by a long way, and Go's own release

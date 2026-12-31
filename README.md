@@ -32,6 +32,7 @@ picture, then follow the setup doc for whichever machine you're on.
 | Spanish tutor on the server | part of `server-bootstrap.sh`, or `provision/spanish-tutor-setup.sh` alone | [`docs/spanish-tutor.md`](docs/spanish-tutor.md) |
 | Outfit picker on the server | part of `server-bootstrap.sh`, or `provision/outfit-picker-setup.sh` alone; backups: `provision/outfit-picker-backup-setup.sh` | [`docs/outfit-picker.md`](docs/outfit-picker.md) |
 | Second-brain site on the server | part of `server-bootstrap.sh`, or `provision/second-brain-site-setup.sh` alone | [`docs/second-brain-site.md`](docs/second-brain-site.md) |
+| CLI demo tools on the server | part of `server-bootstrap.sh`, or `provision/demo-tools-setup.sh` alone | [`docs/cli-demos.md`](docs/cli-demos.md) |
 | Lab metrics (Grafana Cloud) | `provision/metrics-setup.sh` on the server, `ansible/play inference --tags metrics` for targets | [`docs/lab-metrics.md`](docs/lab-metrics.md) |
 
 ```sh
@@ -115,6 +116,8 @@ not source paths — verify with `chezmoi ignored`.
   for ad-hoc use and as the way in when Rex is broken (`ca`)
 - [`docs/blog-workflow.md`](docs/blog-workflow.md) — dev-log entry to published
   post, and the private/public boundary in the middle of it
+- [`docs/cli-demos.md`](docs/cli-demos.md) — record a terminal demo as a video
+  with demo-magic and asciinema
 - [`docs/server-setup.md`](docs/server-setup.md)
 - [`docs/local-ai.md`](docs/local-ai.md) — LiteLLM gateway and Hermes Agent
   on the server, and `ask-qwen`

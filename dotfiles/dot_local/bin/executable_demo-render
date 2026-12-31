@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Turn an asciinema recording into a silent 1080p MP4.
+#
+#   demo-render [-i seconds] [-l seconds] <recording.cast> [output.mp4]
+#
+#   -i  cut any wait longer than this down to it (default 10)
+#   -l  hold the last frame this long (default 5)
+#
+# The .cast is only read, so render it again as often as you like. See
+# docs/cli-demos.md in dev-environment.
+set -euo pipefail
+
+usage() { echo "usage: ${0##*/} [-i seconds] [-l seconds] <recording.cast> [output.mp4]" >&2; exit 2; }
+
+idle=10 last=5
+while getopts 'i:l:' opt; do
+  case $opt in
+    i) idle=$OPTARG ;;
+    l) last=$OPTARG ;;
+    *) usage ;;
+  esac
+done
+shift $((OPTIND - 1))
+[ $# -ge 1 ] && [ $# -le 2 ] || usage
+cast=$1 out=${2:-${1%.cast}.mp4}
+[ -r "$cast" ] || { echo "${0##*/}: cannot read $cast" >&2; exit 1; }
+[ "$cast" != "$out" ] || { echo "${0##*/}: the output would overwrite $cast" >&2; exit 1; }
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+agg --quiet --theme dracula --font-family 'DejaVu Sans Mono' --font-size 28 \
+  --idle-time-limit "$idle" --last-frame-duration "$last" "$cast" "$tmp/demo.gif"
+
+# 0x282a36 is the Dracula background, so the padding does not show.
+ffmpeg -v error -y -i "$tmp/demo.gif" \
+  -vf 'fps=30,scale=1920:1080:force_original_aspect_ratio=decrease:flags=lanczos,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x282a36,format=yuv420p' \
+  -c:v libx264 -preset veryfast -crf 18 -an -movflags +faststart "$out"
+echo "$out"
