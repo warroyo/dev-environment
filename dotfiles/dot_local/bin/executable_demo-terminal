@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# The server's half of demo-take: records <dir>/demo.sh with asciinema. Runs it
+# as a systemd user unit, so a dropped ssh connection does not end a take.
+#
+#   demo-terminal check  <dir> [args]   the tools are here, and <dir>/check.sh passes
+#   demo-terminal start  <dir> [args]   record <dir>/demo.sh [args] -n
+#   demo-terminal status <dir>          running, done or "failed (code)", then its scenes
+#   demo-terminal stop   <dir>
+#   demo-terminal render <dir>          <dir>/out/terminal.cast to terminal.mp4
+set -euo pipefail
+
+usage() { sed -n '5,9s/^# *//p' "$0" >&2; exit 2; }
+[ $# -ge 2 ] || usage
+cmd=$1 dir=$(cd "$2" && pwd); shift 2
+out="$dir/out"
+unit="demo-terminal-$(printf '%s' "$dir" | cksum | cut -d' ' -f1)"
+
+case "$cmd" in
+  check)
+    for tool in asciinema agg ffmpeg pv demo-magic.sh demo-prelude.sh demo-render; do
+      command -v "$tool" >/dev/null || { echo "$tool is not installed: provision/demo-tools-setup.sh" >&2; exit 1; }
+    done
+    if [ -f "$dir/check.sh" ]; then cd "$dir" && bash ./check.sh "$@"; fi
+    ;;
+  start)
+    [ ! -e "$out" ] || { echo "$dir was already recorded" >&2; exit 1; }
+    mkdir -p "$out"
+    env=(--setenv=PATH="$PATH" --setenv=DEMO_SCENES="$out/terminal.scenes")
+    [ -z "${KUBECONFIG:-}" ] || env+=(--setenv=KUBECONFIG="$KUBECONFIG")
+    systemd-run --user --quiet --collect --unit="$unit" -p WorkingDirectory="$dir" "${env[@]}" \
+      bash -c '"$@"; echo $? > out/exit' _ \
+      asciinema rec -q --headless --window-size 104x26 --return \
+      -c "$(printf '%q ' bash -c 'echo "$(date +%s.%N) start" > "$DEMO_SCENES"; exec bash ./demo.sh "$@"' _ "$@" -n)" \
+      out/terminal.cast
+    ;;
+  status)
+    if [ -f "$out/exit" ]; then
+      code=$(<"$out/exit")
+      if [ "$code" = 0 ]; then echo "done"; else echo "failed ($code)"; fi
+    elif systemctl --user is-active --quiet "$unit"; then echo running
+    elif [ -f "$out/exit" ]; then exec "$0" status "$dir"
+    else echo "failed (stopped)"; fi
+    if [ -f "$out/terminal.scenes" ]; then cut -d' ' -f2- "$out/terminal.scenes"; fi
+    ;;
+  stop) systemctl --user stop "$unit" ;;
+  # The waits stay in: take.json cuts them, and scene times must still match.
+  render) demo-render -i 86400 "$out/terminal.cast" "$out/terminal.mp4" ;;
+  *) usage ;;
+esac

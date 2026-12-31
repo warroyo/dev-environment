@@ -10,7 +10,8 @@ with its timing, and the video is drawn from that.
 | Record the session to a `.cast` file | [asciinema](https://asciinema.org) |
 | Draw the `.cast` as an MP4 | `demo-render`, which runs [agg](https://github.com/asciinema/agg) and `ffmpeg` |
 
-This covers terminals only. A browser demo needs a screen recording.
+This covers terminals only. For a demo with a browser in it, see
+[`browser-demos.md`](browser-demos.md).
 
 ## Install
 
@@ -18,7 +19,7 @@ This covers terminals only. A browser demo needs a screen recording.
 
 ```sh
 ./provision/demo-tools-setup.sh
-chezmoi apply ~/.local/bin/demo-render
+chezmoi apply ~/.local/bin/demo-{render,prelude.sh,terminal}
 ```
 
 The versions are pinned in `provision/lib/demo-tools.sh`.
@@ -28,24 +29,21 @@ The versions are pinned in `provision/lib/demo-tools.sh`.
 ```bash
 #!/usr/bin/env bash
 # demo.sh [-n]
-. demo-magic.sh
-set -e
-TYPE_SPEED=28
-DEMO_PROMPT=$'\[\e[1;32m\]$\[\e[0m\] '
-DEMO_COMMENT_COLOR=$'\e[1;36m'
-DEMO_CMD_COLOR=
-hold() { if $NO_WAIT; then sleep "$1"; fi; }
+. demo-prelude.sh
 
-p  "# The pods are running"
+scene pods "The pods are running"
 pe "kubectl get pods"
 hold 5
 ```
 
-- `p` types a line without running it, for captions. `pe` types a command and
-  runs it for real.
+`demo-prelude.sh` loads demo-magic with this repo's look, and adds `scene` and
+`hold`.
+
+- `scene <name> [caption]` starts a part of the demo and types the caption. The
+  name matters only to [browser demos](browser-demos.md), which cut by it.
+- `pe` types a command and runs it for real. `p` only types it.
 - `hold` gives the viewer time to read. It does nothing when you present live.
-- `set -e` goes after the `.` line. It stops the demo when a command fails;
-  demo-magic alone carries on.
+- The demo stops when a command fails.
 - `-n` runs without waiting. Without it, the script waits for Enter, so the
   same file works for a live demo. `-d` turns the typing effect off.
 - demo-magic replaces the shell's `wait` with its own function. Use

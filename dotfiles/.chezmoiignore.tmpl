@@ -15,6 +15,11 @@
   INSTALLED there, and nothing on that machine ever executes it. It does NOT
   mean the machine can't reach the session running on the server.
 
+  The server is the always-on Claude Code host. The personal Mac has the CLI
+  too, for one job: browser demos, which need a real browser you can log in to
+  (docs/browser-demos.md). Two tests, then: $claudeInstalled for what any
+  Claude Code needs, $isServer for what only makes sense on the server.
+
   So the line this file draws is "does the file run claude locally?", not
   "does the file have claude in its name":
 
@@ -42,11 +47,13 @@
   absence afterwards), autoInstallIdeExtension:false in the managed VS Code
   settings, and 70_work_guard.sh below.
 */}}
-{{- $claudeInstalled := eq .role "server" }}
+{{- $isServer := eq .role "server" }}
+{{- $claudeInstalled := or $isServer (eq .role "personal") }}
 
-{{- if not $claudeInstalled }}
+{{- if not $isServer }}
 {{/*
-  Runs claude in-process, so it only belongs where the CLI exists.
+  They start sessions in Rex or tmux on the machine they run on, and those
+  sessions live on the server.
 */}}
 .local/bin/claude-session
 .local/bin/claude-open
@@ -63,21 +70,53 @@
 */}}
 .local/bin/claude-telegram-bot
 {{/*
+  Codex only runs on the server. (Its skills come from
+  run_after_link-codex-skills.sh, which gates itself.)
+*/}}
+.codex/AGENTS.md
+{{/*
+  Terminal demos are recorded on the server, with tools only the server
+  bootstrap installs (docs/cli-demos.md).
+*/}}
+.local/bin/demo-render
+.local/bin/demo-prelude.sh
+.local/bin/demo-terminal
+{{/*
+  Skills that need the server: lab-creds reads ~/.lab.env, and the lab's
+  passwords stay off the laptops; hermes and spanish call services on the
+  server's loopback.
+*/}}
+.claude/skills/lab-creds
+.claude/skills/lab-creds/**
+.claude/skills/hermes
+.claude/skills/hermes/**
+.claude/skills/spanish
+.claude/skills/spanish/**
+{{- end }}
+
+{{- if ne .role "personal" }}
+{{/*
+  Browser demos: they need a screen and a browser you can log in to.
+*/}}
+.local/bin/demo-take
+.local/share/demo-take
+.local/share/demo-take/**
+.claude/skills/browser-demo
+.claude/skills/browser-demo/**
+{{- end }}
+
+{{- if not $claudeInstalled }}
+{{/*
   The CLAUDE.md priming note for the dev log and the vault only makes sense
   where Claude Code itself runs.
 
   The tooling it refers to is NOT listed here, because chezmoi no longer ships
   it: /log-session, the second-brain skill, dev-log-entry and vault-note live
   in the second-brain repo under .tools/ and are symlinked into place by
-  link_vault_tooling (provision/lib/repos.sh), which only the server bootstrap
-  calls. That call is their role gate now.
+  link_vault_tooling (provision/lib/repos.sh), which only the server and
+  personal bootstraps call. That call is their role gate now.
 */}}
 .claude/CLAUDE.md
-{{/*
-  Codex's counterpart of the note above. Codex only runs on the server too.
-  (Its skills come from run_after_link-codex-skills.sh, which gates itself.)
-*/}}
-.codex/AGENTS.md
 {{/*
   Blog writing flow. /post-ideas and /post-brief read ~/second-brain directly and are
   the private half of a split described in dot_zshenv — the public half
@@ -110,11 +149,7 @@
   Same rule: no settings to guard where Claude Code does not run.
 */}}
 .claude/settings.json
-{{/*
-  Renders CLI demo recordings with agg and ffmpeg, which only the server
-  bootstrap installs (docs/cli-demos.md).
-*/}}
-.local/bin/demo-render
+.claude/statusline.sh
 {{- end }}
 
 {{- if or (eq .role "server") (eq .role "personal") }}

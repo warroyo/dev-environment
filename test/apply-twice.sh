@@ -22,7 +22,8 @@ echo "-- first apply --"
 chezmoi apply
 
 echo "-- second apply (must be a no-op) --"
-CHANGES="$(chezmoi apply --dry-run --verbose 2>&1 || true)"
+# run_after scripts always show in a dry run, so they are left out.
+CHANGES="$(chezmoi apply --dry-run --verbose --exclude=scripts 2>&1 || true)"
 if [ -n "$(printf '%s' "$CHANGES" | tr -d '[:space:]')" ]; then
   echo "FAIL: second apply is not idempotent; it would still change:"
   printf '%s\n' "$CHANGES"
@@ -49,8 +50,7 @@ expect_present() {
 
 for f in "${client_files[@]}"; do expect_present "$f"; done
 
-# claude-session runs claude in-process, so it belongs only where the CLI is
-# installed. The point of the whole exclusion mechanism: an unrecognised role
+# claude-session starts the server's own session. The point of the whole exclusion mechanism: an unrecognised role
 # must behave like the work laptop, not like the server.
 if [ "$ROLE" = "server" ]; then expect_present .local/bin/claude-session
 else expect_absent .local/bin/claude-session; fi
@@ -65,14 +65,36 @@ expect_absent .local/bin/claude-attach
 # Every role gets the Rex config: the Mac app runs actions from its own copy.
 expect_present .config/rex/init.lua
 
-# The lab permission rules are merged into Claude Code's settings where it runs
-# (modify_settings.json): the admin-SSH deny must be there on the server, and
-# no settings file should appear anywhere else.
-if [ "$ROLE" = "server" ]; then
+# Claude Code runs on the server and, for browser demos, on the personal Mac.
+# The lab permission rules are merged into its settings there
+# (modify_settings.json): the admin-SSH deny must be there on both, and nothing
+# of Claude Code's should appear anywhere else.
+if [ "$ROLE" = "server" ] || [ "$ROLE" = "personal" ]; then
+  expect_present .claude/CLAUDE.md
+  expect_present .claude/skills/homelab/SKILL.md
+  expect_present .local/bin/backlog-add
   expect_present .claude/settings.json
   grep -qF '"Bash(ssh *-admin*)"' "$HOME/.claude/settings.json" \
     || { echo "FAIL: lab deny rules missing from .claude/settings.json"; exit 1; }
-else expect_absent .claude/settings.json; fi
+else
+  # chezmoi leaves empty folders behind, so look for files.
+  if [ -n "$(find "$HOME/.claude" -type f 2>/dev/null)" ]; then
+    echo "FAIL: ~/.claude has files for role=$ROLE"; fail=1
+  else echo "OK: nothing in ~/.claude"; fi
+  expect_absent .local/bin/backlog-add
+fi
+
+# Lab passwords, Codex and the terminal recorder stay on the server. The browser
+# recorder is the personal Mac's alone.
+server_files=(.claude/skills/lab-creds .claude/skills/hermes .claude/skills/spanish .codex/AGENTS.md
+  .local/bin/codex-open .local/bin/demo-render .local/bin/demo-prelude.sh .local/bin/demo-terminal)
+mac_files=(.local/bin/demo-take .local/share/demo-take/demo-take.mjs .claude/skills/browser-demo/SKILL.md)
+for f in "${server_files[@]}"; do
+  if [ "$ROLE" = "server" ]; then expect_present "$f"; else expect_absent "$f"; fi
+done
+for f in "${mac_files[@]}"; do
+  if [ "$ROLE" = "personal" ]; then expect_present "$f"; else expect_absent "$f"; fi
+done
 
 # The VS Code auto-install guard is the counterpart — deployed exactly where
 # Claude Code must never be installed.

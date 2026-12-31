@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Record a demo that has a browser part, and maybe a terminal part on the
+# server. Run it with no arguments for the usage. The code is in
+# ~/.local/share/demo-take; client-personal-bootstrap.sh installs its packages.
+exec node "$HOME/.local/share/demo-take/demo-take.mjs" "$@"

@@ -118,6 +118,8 @@ not source paths — verify with `chezmoi ignored`.
   post, and the private/public boundary in the middle of it
 - [`docs/cli-demos.md`](docs/cli-demos.md) — record a terminal demo as a video
   with demo-magic and asciinema
+- [`docs/browser-demos.md`](docs/browser-demos.md) — record a browser demo on
+  the personal Mac, with terminal parts from the server
 - [`docs/server-setup.md`](docs/server-setup.md)
 - [`docs/local-ai.md`](docs/local-ai.md) — LiteLLM gateway and Hermes Agent
   on the server, and `ask-qwen`

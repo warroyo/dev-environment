@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Idempotent bootstrap for the personal MacBook Air — the full Claude Code
-# client, reached over Tailscale. Safe to re-run any time.
+# Idempotent bootstrap for the personal MacBook Air — the full client of
+# the server's Claude Code sessions, reached over Tailscale, plus a local Claude
+# Code for browser demos (docs/browser-demos.md). Safe to re-run any time.
 set -euo pipefail
 
 log() { printf '\n==> %s\n' "$1"; }
@@ -40,13 +41,18 @@ ensure_formula zsh-syntax-highlighting
 # and the pushes the Obsidian Git plugin makes from it afterwards.
 ensure_formula gh                      gh
 
+# Browser demos: demo-take is a Node program that drives Chrome and cuts with
+# ffmpeg. jq is for the Claude Code status line and the backlog scripts.
+ensure_formula node                    node
+ensure_formula ffmpeg                  ffmpeg
+ensure_formula jq                      jq
+
 # Rex for Mac, the native client for the Rex server on the always-on host.
 # Homebrew has a cask, `rex-app`, so there is no dmg to script: ensure_cask skips an app that is already in /Applications
 # however it got there, and the app updates itself (the cask is auto_updates).
 # The cask also links the `rex` CLI into Homebrew's bin.
 #
-# It is a client of the SERVER's sessions and runs no agent locally, so it does
-# not touch the rule below.
+# It is a client of the SERVER's sessions and runs no agent locally.
 log "Installing Rex for Mac"
 ensure_cask rex-app Rex.app
 # The server as a saved host for the rex CLI (the app still needs Add Remote
@@ -93,6 +99,7 @@ ensure_cask font-meslo-lg-nerd-font
 # Obsidian opens ~/second-brain (cloned further down) as a vault. Both Macs get
 # it; the server is headless and only holds the clone.
 ensure_cask obsidian             "Obsidian.app"
+ensure_cask google-chrome        "Google Chrome.app"
 
 if command -v code >/dev/null 2>&1; then
   log "Installing VS Code Remote-SSH extension"
@@ -116,6 +123,27 @@ reload_rex_config
 source "${SCRIPT_DIR}/lib/repos.sh"
 log "Cloning the second-brain vault"
 GIT_TERMINAL_PROMPT=0 ensure_vault_repo
+
+# Claude Code, for browser demos only: the server stays the always-on host
+# (docs/ARCHITECTURE.md). After apply_dotfiles, so the permission rules are in
+# place before the first session. Logging in is manual.
+log "Claude Code"
+if command -v claude >/dev/null 2>&1 || [ -x "$HOME/.local/bin/claude" ]; then
+  echo "  already installed"
+else
+  curl -fsSL https://claude.ai/install.sh | bash \
+    || echo "  WARNING: the install failed. Re-run this script." >&2
+fi
+log "Linking the vault's skills and will-prose"
+link_vault_tooling
+GIT_TERMINAL_PROMPT=0 ensure_repo warroyo/will-prose "$HOME/workspace/will-prose"
+update_repo_if_clean "$HOME/workspace/will-prose"
+link_skill "$HOME/workspace/will-prose" will-prose
+
+# The packages demo-take needs, at the versions in its package-lock.json.
+log "Installing demo-take's packages"
+(cd "$HOME/.local/share/demo-take" && npm ci --ignore-scripts --no-audit --no-fund) \
+  || echo "  WARNING: npm ci failed, so demo-take will not run. Re-run this script." >&2
 
 # Split DNS for the lab's internal zone, over the tailnet.
 #

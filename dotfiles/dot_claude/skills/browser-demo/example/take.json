@@ -1,0 +1,12 @@
+{
+  "checks": [
+    { "url": "https://github.com/warroyo/dev-environment/pulls", "expect": "#js-issues-search, [role=search], main" }
+  ],
+  "args": ["Linux"],
+  "cut": [
+    { "clip": "browser", "scene": "pull-request" },
+    { "clip": "terminal", "scene": "server" },
+    { "clip": "terminal", "scene": "wait", "max": 3 },
+    { "clip": "browser", "scene": "files", "max": 6 }
+  ]
+}

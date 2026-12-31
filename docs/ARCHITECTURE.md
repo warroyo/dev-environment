@@ -8,6 +8,7 @@ This repo has two independent layers:
    **every** machine, including the restricted work laptop.
 2. **The remote Claude Code layer** — the persistent, always-on Claude Code
    host, and the clients that reach it. The *host* half is the server alone.
+   The personal Mac also has a local Claude Code, for browser demos only.
    The *client* half — `claude-env`, `claude-vscode`, their
    aliases — applies everywhere, including the work laptop: those are SSH
    clients that execute nothing Claude-related locally, and reaching the
@@ -25,8 +26,8 @@ role to `~/.config/chezmoi/chezmoi.toml`, outside the repo.
 
 | Role | Purpose | Reaches the server via |
 |---|---|---|
-| `server` | Sole Claude Code host, always on | — |
-| `personal` | Full client | Mesh VPN |
+| `server` | The Claude Code host, always on | — |
+| `personal` | Full client, plus a local Claude Code for browser demos | Mesh VPN |
 | `work` | Restricted client — never *installs or runs* Claude Code locally; attaches to the server's session over SSH like any client | Split-tunnel VPN to the LAN |
 | `restricted` | Default for any undeclared machine; same as `work` | — |
 
@@ -38,6 +39,13 @@ Enforcement lives where an install would actually happen: no install step in
 `client-work-bootstrap.sh` (which verifies the absence at the end),
 `claude-code.autoInstallIdeExtension: false` in the managed VS Code settings,
 and `CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL=1` from `70_work_guard.sh`.
+
+**Why the personal Mac has Claude Code.** A browser demo needs a real browser
+that you can log in to, with 2FA and passkeys, and the server has no screen. So
+Claude Code runs there for that one job ([`browser-demos.md`](browser-demos.md)),
+with the same instructions, skills and permission rules as the server. Lab
+passwords (`~/.lab.env`, `lab-creds`), Codex and the long-running sessions stay
+on the server, and so does lab work. The work laptop is unchanged.
 
 Two further pieces sit outside the role system:
 
@@ -55,8 +63,9 @@ Session state — the running `claude` process, its context, any long-lived
 background work — lives entirely on the server, in
 [Superlogical Rex](https://www.superlogical.com/rex/docs) sessions kept alive by
 systemd. No client holds any of
-it. Closing a laptop never matters, because nothing Claude-related runs on a
-laptop.
+it. Closing a laptop never matters, because no lasting work runs on one: a
+browser demo on the personal Mac is the only thing that does, and only while it
+records.
 
 Rex's server is a systemd **user** unit (`rex.service`, socket-activated, kept
 up by lingering, started at boot by `rex-wake.service`) installed by
