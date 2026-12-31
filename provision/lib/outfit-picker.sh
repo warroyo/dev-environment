@@ -64,7 +64,7 @@
 
 # Bump to deploy a new build: a commit hash of warroyo/wardrobe, written out
 # in full. Then re-run provision/outfit-picker-setup.sh.
-OUTFIT_PICKER_REF="${OUTFIT_PICKER_REF:-24c30669d75e9caead8dc080f113b710a205385d}"
+OUTFIT_PICKER_REF="${OUTFIT_PICKER_REF:-76749e0940ebd3f74ff890f14b7ef9d575db4aa1}"
 OUTFIT_PICKER_REPO="${OUTFIT_PICKER_REPO:-warroyo/wardrobe}"
 OUTFIT_PICKER_REPO_URL="${OUTFIT_PICKER_REPO_URL:-https://github.com/${OUTFIT_PICKER_REPO}.git}"
 OUTFIT_PICKER_DIR="${OUTFIT_PICKER_DIR:-$HOME/.local/share/outfit-picker}"
