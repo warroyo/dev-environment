@@ -11,7 +11,7 @@ import { chromium } from 'playwright-core';
 const SERVER = process.env.DEMO_SERVER || 'claude-server';
 const PORT = Number(process.env.DEMO_CHROME_PORT || 9333);
 const STATE = path.join(os.homedir(), '.local/state/demo-take');
-const PROFILE = path.join(STATE, 'chrome');
+const PROFILE = process.env.DEMO_CHROME_PROFILE || path.join(STATE, 'chrome');
 const CHROME = process.platform === 'darwin'
   ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   : 'google-chrome';
@@ -36,19 +36,34 @@ function run(cmd, args, opts = {}) {
 
 // ssh joins its arguments into one string for the remote shell, so quote them.
 const quote = s => `'${String(s).replaceAll("'", `'\\''`)}'`;
+// No agent forwarding: a take needs none, and while it is on, anything running
+// as you on the server can use this Mac's ssh keys.
+const SSH = ['ssh', '-o', 'ConnectTimeout=10', '-o', 'ForwardAgent=no'];
 const remote = (args, opts) =>
-  run('ssh', ['-o', 'ConnectTimeout=10', SERVER, args.map(quote).join(' ')], opts);
+  run(SSH[0], [...SSH.slice(1), SERVER, args.map(quote).join(' ')], opts);
+const RSYNC = ['-e', SSH.join(' ')];
 
 // --- Chrome -----------------------------------------------------------------
 // An ordinary Chrome with its own profile, which you log in to by hand. It
 // stays open between login and recording, because closing it drops logins that
 // are kept in session cookies.
 
+const attach = () => chromium.connectOverCDP(`http://127.0.0.1:${PORT}`, { timeout: 5000 });
+
 async function connect() {
   try {
-    return await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`, { timeout: 5000 });
+    return await attach();
   } catch {
-    return null;
+    // On macOS Chrome keeps running when its last window is closed, and
+    // Playwright cannot attach to it then ("Browser context management is not
+    // supported"). If the port answers, open a window and try again.
+    try {
+      const r = await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: 'PUT' });
+      if (!r.ok) return null;
+      return await attach();
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -73,9 +88,25 @@ async function login(urls) {
     if (!browser) throw new Stop('the demo Chrome did not start');
   }
   const context = browser.contexts()[0];
-  for (const url of urls) await (await context.newPage()).goto(url).catch(e => console.error(e.message));
+  for (const url of urls) await openForLogin(context, url);
   say('The demo Chrome is open. Log in there, then leave it open.');
   say('Quit it when you are done recording: while it runs, programs on this Mac can control it.');
+}
+
+// A Chrome that has just started, on a new profile, can drop the first load
+// (net::ERR_ABORTED, frame detached) and leave the tab blank. Try again.
+async function openForLogin(context, url) {
+  for (let attempt = 1; ; attempt++) {
+    const page = await context.newPage();
+    try {
+      await page.goto(url);
+      return;
+    } catch (e) {
+      if (attempt === 3) { console.error(`${url}: ${e.message.split('\n')[0]}`); return; }
+      await page.close().catch(() => {});
+      await sleep(1000);
+    }
+  }
 }
 
 async function openPage() {
@@ -126,7 +157,7 @@ async function check(demo, remoteDir) {
 function upload(demo, stamp) {
   const dir = `.cache/demo-takes/${demo.name}/${stamp}`;
   remote(['mkdir', '-p', dir]);
-  run('rsync', ['-a', '--exclude', 'takes', '--exclude', '.git', `${demo.root}/`, `${SERVER}:${dir}/`]);
+  run('rsync', [...RSYNC, '-a', '--exclude', 'takes', '--exclude', '.git', `${demo.root}/`, `${SERVER}:${dir}/`]);
   return dir;
 }
 
@@ -229,7 +260,7 @@ async function record(demo) {
       if (status.state !== 'done') throw new Stop(`the terminal part ${status.state}`);
       say('Rendering the terminal clip');
       remote(['demo-terminal', 'render', remoteDir]);
-      run('rsync', ['-a', `${SERVER}:${remoteDir}/out/`, `${dir}/`]);
+      run('rsync', [...RSYNC, '-a', `${SERVER}:${remoteDir}/out/`, `${dir}/`]);
     }
   } catch (e) {
     if (started && status.state === 'running') {

@@ -1,6 +1,6 @@
 {
   "checks": [
-    { "url": "https://github.com/warroyo/dev-environment/pulls", "expect": "#js-issues-search, [role=search], main" }
+    { "url": "https://github.com/warroyo/dev-environment/pulls", "expect": "meta[name=user-login]:not([content=''])" }
   ],
   "args": ["Linux"],
   "cut": [
