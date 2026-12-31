@@ -29,8 +29,15 @@ Mac can control it, so quit it when you are done recording.
 
 ## 2. Write the demo
 
-A demo is a folder. The browser-demo skill has one to copy, in
-`~/.claude/skills/browser-demo/example`.
+A demo is a folder. Start one from the example:
+
+```sh
+demo-take new my-demo        # makes ~/workspace/browser-demos/my-demo
+```
+
+It is a git repo with `takes/` ignored. A name with a `/` in it is used as a
+path instead, and `DEMO_DIR` changes the default folder. The example itself is
+in `~/.local/share/demo-take/example`: chezmoi owns it, so do not edit it there.
 
 | File | What it is |
 |---|---|

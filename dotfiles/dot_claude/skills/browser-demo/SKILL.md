@@ -10,9 +10,9 @@ Mac, read it with `gh api repos/warroyo/dev-environment/contents/docs/browser-de
 
 ## Making a demo
 
-1. Copy `~/.claude/skills/browser-demo/example` to
-   `~/workspace/browser-demos/<name>`. Add `takes/` to `.gitignore` if it is a
-   repo.
+1. `demo-take new <name>` makes `~/workspace/browser-demos/<name>` from the
+   example: a git repo with `takes/` ignored. Never edit or record in the
+   example itself; chezmoi owns it.
 2. Agree the scene list with Will before writing the scripts.
 3. If a login is missing, run `demo-take login <urls>` and ask Will to log in.
 4. Write the scripts. Wait for what the page shows, never for a fixed time.

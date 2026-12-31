@@ -88,7 +88,8 @@ fi
 # recorder is the personal Mac's alone.
 server_files=(.claude/skills/lab-creds .claude/skills/hermes .claude/skills/spanish .codex/AGENTS.md
   .local/bin/codex-open .local/bin/demo-render .local/bin/demo-prelude.sh .local/bin/demo-terminal)
-mac_files=(.local/bin/demo-take .local/share/demo-take/demo-take.mjs .claude/skills/browser-demo/SKILL.md)
+mac_files=(.local/bin/demo-take .local/share/demo-take/demo-take.mjs .local/share/demo-take/example/take.json
+  .claude/skills/browser-demo/SKILL.md)
 for f in "${server_files[@]}"; do
   if [ "$ROLE" = "server" ]; then expect_present "$f"; else expect_absent "$f"; fi
 done

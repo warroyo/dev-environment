@@ -12,6 +12,8 @@ const SERVER = process.env.DEMO_SERVER || 'claude-server';
 const PORT = Number(process.env.DEMO_CHROME_PORT || 9333);
 const STATE = path.join(os.homedir(), '.local/state/demo-take');
 const PROFILE = process.env.DEMO_CHROME_PROFILE || path.join(STATE, 'chrome');
+const DEMOS = process.env.DEMO_DIR || path.join(os.homedir(), 'workspace/browser-demos');
+const EXAMPLE = path.join(path.dirname(new URL(import.meta.url).pathname), 'example');
 const CHROME = process.platform === 'darwin'
   ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   : 'google-chrome';
@@ -313,16 +315,37 @@ function cut(demo, dir) {
   say(`Done: ${out}`);
 }
 
+// --- a new demo ------------------------------------------------------------
+// A copy of the example, as a git repo that keeps takes/ out: they hold the
+// raw clips.
+
+function create(name) {
+  const dir = name.includes('/') ? path.resolve(name) : path.join(DEMOS, name);
+  if (!/^[A-Za-z0-9][\w.-]*$/.test(path.basename(dir))) {
+    throw new Stop(`${path.basename(dir)}: use letters, digits, '.', '_' and '-'`);
+  }
+  if (fs.existsSync(dir)) throw new Stop(`${dir} already exists`);
+  fs.mkdirSync(path.dirname(dir), { recursive: true });
+  fs.cpSync(EXAMPLE, dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, '.gitignore'), 'takes/\n');
+  run('git', ['init', '-q', dir]);
+  say(`Made ${dir} from the example.`);
+  say('Edit take.json, browser.mjs and demo.sh, or delete demo.sh and check.sh for a browser-only demo.');
+  say(`Then: demo-take check ${dir}`);
+}
+
 // --- command line -----------------------------------------------------------
 
-const USAGE = `usage: demo-take login [url...]        open the demo Chrome to log in
+const USAGE = `usage: demo-take new <name>           start a demo in ${DEMOS.replace(os.homedir(), '~')}/<name>, from the example
+       demo-take login [url...]        open the demo Chrome to log in
        demo-take check <folder>       check the logins and the server
        demo-take record <folder>      check, record both parts, cut the video
        demo-take cut <folder> [take]  cut a take again, by default the newest`;
 
 const [cmd, arg, extra] = process.argv.slice(2);
 try {
-  if (cmd === 'login') await login(process.argv.slice(3));
+  if (cmd === 'new' && arg) create(arg);
+  else if (cmd === 'login') await login(process.argv.slice(3));
   else if (cmd === 'check' && arg) {
     const demo = load(arg);
     if (!await check(demo, demo.terminal && upload(demo, 'check'))) throw new Stop('not ready');
